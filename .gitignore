@@ -42,3 +42,20 @@ data/training/sequences/*
 *.bak
 .DS_Store
 Thumbs.db
+# ECHO personal testing media
+data/**/*.jpg
+data/**/*.jpeg
+data/**/*.png
+data/**/*.webp
+data/**/*.bmp
+data/**/*.gif
+data/**/*.mp4
+data/**/*.avi
+data/**/*.mov
+data/**/*.mkv
+data/**/*.webm
+
+# Local databases
+data/**/*.db
+data/**/*.sqlite
+data/**/*.sqlite3
