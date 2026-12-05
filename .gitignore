@@ -1,61 +1,79 @@
-# Secrets
+# ==============================
+# ECHO - PRIVATE DATA PROTECTION
+# ==============================
+
+# Credentials and secrets
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+service-account*.json
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
+# All local data - exclude by default
+data/
 
-# Node
-node_modules/
-dist/
-.next/
+# Personal uploads and recordings
+uploads/
+recordings/
+captures/
+screenshots/
+test_images/
+test_videos/
+private/
+personal/
+exports/
 
-# Local recordings and databases
-*.mp4
-*.avi
-*.mov
+# Local databases
 *.db
 *.sqlite
 *.sqlite3
 
-# Generated data
-data/*
-!data/training/
-data/training/*
-!data/training/sequences/
-data/training/sequences/*
-!data/training/sequences/*.jsonl
+# Images and videos (exclude by default)
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.bmp
+*.gif
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
 
-# Model weights
+# Logs and runtime files
+*.log
+logs/
+tmp/
+temp/
+cache/
+__pycache__/
+
+# Python environments
+.venv/
+venv/
+.pytest_cache/
+
+# Node dependencies and builds
+node_modules/
+dist/
+build/
+.next/
+
+# Model weights and local training artifacts
 *.pt
 *.pth
 *.onnx
+*.h5
+*.pkl
+*.joblib
 
-# Temporary files
-*.log
-*.tmp
-*.bak
+# OS files
 .DS_Store
 Thumbs.db
-# ECHO personal testing media
-data/**/*.jpg
-data/**/*.jpeg
-data/**/*.png
-data/**/*.webp
-data/**/*.bmp
-data/**/*.gif
-data/**/*.mp4
-data/**/*.avi
-data/**/*.mov
-data/**/*.mkv
-data/**/*.webm
-
-# Local databases
-data/**/*.db
-data/**/*.sqlite
-data/**/*.sqlite3
+desktop.ini
