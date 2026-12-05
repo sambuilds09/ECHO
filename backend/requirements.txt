@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0
+python-multipart
+pillow
+numpy
+requests
+# production extras (not needed for the local demo):
+# psycopg[binary]          # PostgreSQL
+# qdrant-client            # Qdrant vector store
+# sentence-transformers    # MiniLM embeddings

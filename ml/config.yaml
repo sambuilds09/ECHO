@@ -1,0 +1,14 @@
+# ECHO Event Model — training configuration
+dataset:
+  per_class: 220
+  n_sessions: 36
+  seed: 42
+model:
+  type: HistGradientBoostingClassifier   # sklearn; CPU-only, no torch
+  max_iter: 300
+  learning_rate: 0.1
+  seed: 42
+inference:
+  unknown_threshold: 0.60   # below this top-class probability -> UNKNOWN
+artifacts:
+  dir: models/echo_event_model

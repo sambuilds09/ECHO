@@ -1,0 +1,44 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.next/
+
+# Local recordings and databases
+*.mp4
+*.avi
+*.mov
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated data
+data/*
+!data/training/
+data/training/*
+!data/training/sequences/
+data/training/sequences/*
+!data/training/sequences/*.jsonl
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

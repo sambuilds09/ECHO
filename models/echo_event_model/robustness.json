@@ -1,0 +1,105 @@
+{
+  "DATA_DISCLAIMER": "Perturbation tests on SYNTHETIC held-out data plus handcrafted probes \u2014 robustness evidence, not real-world accuracy.",
+  "threshold": 0.6,
+  "perturbations": [
+    {
+      "perturbation": "clean",
+      "n": 381,
+      "accuracy": 0.9921,
+      "unknown_rate": 0.0866,
+      "confident_wrong_rate": 0.0052,
+      "confidence_mean": 0.9934,
+      "confidence_p10": 0.9999,
+      "confidence_p90": 1.0
+    },
+    {
+      "perturbation": "prefix_60",
+      "n": 381,
+      "accuracy": 0.6588,
+      "unknown_rate": 0.2782,
+      "confident_wrong_rate": 0.1286,
+      "confidence_mean": 0.9658,
+      "confidence_p10": 0.9388,
+      "confidence_p90": 1.0
+    },
+    {
+      "perturbation": "prefix_40",
+      "n": 381,
+      "accuracy": 0.5066,
+      "unknown_rate": 0.3465,
+      "confident_wrong_rate": 0.1942,
+      "confidence_mean": 0.9119,
+      "confidence_p10": 0.5999,
+      "confidence_p90": 1.0
+    },
+    {
+      "perturbation": "jitter_3px",
+      "n": 381,
+      "accuracy": 0.9895,
+      "unknown_rate": 0.0971,
+      "confident_wrong_rate": 0.0026,
+      "confidence_mean": 0.9926,
+      "confidence_p10": 0.9997,
+      "confidence_p90": 1.0
+    },
+    {
+      "perturbation": "dropout_30",
+      "n": 381,
+      "accuracy": 0.9606,
+      "unknown_rate": 0.105,
+      "confident_wrong_rate": 0.0157,
+      "confidence_mean": 0.985,
+      "confidence_p10": 0.9963,
+      "confidence_p90": 1.0
+    },
+    {
+      "perturbation": "occlusion_25",
+      "n": 381,
+      "accuracy": 0.958,
+      "unknown_rate": 0.105,
+      "confident_wrong_rate": 0.021,
+      "confidence_mean": 0.9801,
+      "confidence_p10": 0.9896,
+      "confidence_p90": 1.0
+    }
+  ],
+  "probes": [
+    {
+      "probe": "probe_person_passes_bag",
+      "prediction": "OBJECT_STATIONARY",
+      "confidence": 1.0,
+      "acceptable": [
+        "OBJECT_STATIONARY",
+        "UNKNOWN"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "probe": "probe_crowd_near_bag",
+      "prediction": "OBJECT_STATIONARY",
+      "confidence": 0.9989,
+      "acceptable": [
+        "CROWD_FORMED",
+        "OBJECT_STATIONARY",
+        "UNKNOWN"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "probe": "probe_long_stationary_pickup (rolling windows)",
+      "timeline": [
+        {
+          "window_end_s": 24.0,
+          "prediction": "OBJECT_STATIONARY",
+          "confidence": 0.6882
+        },
+        {
+          "window_end_s": 28.0,
+          "prediction": "OBJECT_PICKED_UP",
+          "confidence": 0.9986
+        }
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

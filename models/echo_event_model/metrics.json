@@ -1,0 +1,820 @@
+{
+  "DATA_DISCLAIMER": "All metrics measured on SYNTHETIC scenario sequences (session-level split). They demonstrate learnability of the temporal patterns, NOT real-world performance.",
+  "n_train": 1540,
+  "n_val": 279,
+  "n_test": 381,
+  "baseline": {
+    "name": "rule_baseline_v1",
+    "val": {
+      "accuracy": 0.6416,
+      "macro_f1": 0.6547,
+      "per_class": {
+        "PERSON_ENTERED": {
+          "precision": 1.0,
+          "recall": 0.8421,
+          "f1": 0.9143,
+          "support": 19
+        },
+        "PERSON_EXITED": {
+          "precision": 0.8,
+          "recall": 0.8,
+          "f1": 0.8,
+          "support": 25
+        },
+        "OBJECT_MOVED": {
+          "precision": 0.3077,
+          "recall": 0.4571,
+          "f1": 0.3678,
+          "support": 35
+        },
+        "OBJECT_LEFT_BEHIND": {
+          "precision": 1.0,
+          "recall": 0.5128,
+          "f1": 0.678,
+          "support": 39
+        },
+        "OBJECT_PICKED_UP": {
+          "precision": 0.5294,
+          "recall": 0.3333,
+          "f1": 0.4091,
+          "support": 27
+        },
+        "OBJECT_DROPPED": {
+          "precision": 0.5517,
+          "recall": 0.5517,
+          "f1": 0.5517,
+          "support": 29
+        },
+        "CROWD_FORMED": {
+          "precision": 1.0,
+          "recall": 0.9429,
+          "f1": 0.9706,
+          "support": 35
+        },
+        "CROWD_DISPERSED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 28
+        },
+        "OBJECT_STATIONARY": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6667,
+          "support": 16
+        },
+        "UNKNOWN": {
+          "precision": 0.1852,
+          "recall": 0.1923,
+          "f1": 0.1887,
+          "support": 26
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "PERSON_ENTERED",
+          "PERSON_EXITED",
+          "OBJECT_MOVED",
+          "OBJECT_LEFT_BEHIND",
+          "OBJECT_PICKED_UP",
+          "OBJECT_DROPPED",
+          "CROWD_FORMED",
+          "CROWD_DISPERSED",
+          "OBJECT_STATIONARY",
+          "UNKNOWN"
+        ],
+        "matrix": [
+          [
+            16,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3
+          ],
+          [
+            0,
+            20,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            5
+          ],
+          [
+            0,
+            0,
+            16,
+            0,
+            8,
+            11,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            17,
+            20,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            6,
+            0,
+            9,
+            0,
+            0,
+            0,
+            0,
+            12
+          ],
+          [
+            0,
+            0,
+            13,
+            0,
+            0,
+            16,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            33,
+            0,
+            0,
+            2
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            28,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16,
+            0
+          ],
+          [
+            0,
+            5,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16,
+            5
+          ]
+        ]
+      }
+    },
+    "test": {
+      "accuracy": 0.6719,
+      "macro_f1": 0.666,
+      "per_class": {
+        "PERSON_ENTERED": {
+          "precision": 1.0,
+          "recall": 0.8478,
+          "f1": 0.9176,
+          "support": 46
+        },
+        "PERSON_EXITED": {
+          "precision": 0.7895,
+          "recall": 0.8333,
+          "f1": 0.8108,
+          "support": 36
+        },
+        "OBJECT_MOVED": {
+          "precision": 0.2787,
+          "recall": 0.4359,
+          "f1": 0.34,
+          "support": 39
+        },
+        "OBJECT_LEFT_BEHIND": {
+          "precision": 1.0,
+          "recall": 0.5946,
+          "f1": 0.7458,
+          "support": 37
+        },
+        "OBJECT_PICKED_UP": {
+          "precision": 0.6111,
+          "recall": 0.2895,
+          "f1": 0.3929,
+          "support": 38
+        },
+        "OBJECT_DROPPED": {
+          "precision": 0.5556,
+          "recall": 0.5,
+          "f1": 0.5263,
+          "support": 40
+        },
+        "CROWD_FORMED": {
+          "precision": 1.0,
+          "recall": 0.9722,
+          "f1": 0.9859,
+          "support": 36
+        },
+        "CROWD_DISPERSED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 47
+        },
+        "OBJECT_STATIONARY": {
+          "precision": 0.5957,
+          "recall": 1.0,
+          "f1": 0.7467,
+          "support": 28
+        },
+        "UNKNOWN": {
+          "precision": 0.1842,
+          "recall": 0.2059,
+          "f1": 0.1944,
+          "support": 34
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "PERSON_ENTERED",
+          "PERSON_EXITED",
+          "OBJECT_MOVED",
+          "OBJECT_LEFT_BEHIND",
+          "OBJECT_PICKED_UP",
+          "OBJECT_DROPPED",
+          "CROWD_FORMED",
+          "CROWD_DISPERSED",
+          "OBJECT_STATIONARY",
+          "UNKNOWN"
+        ],
+        "matrix": [
+          [
+            39,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7
+          ],
+          [
+            0,
+            30,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6
+          ],
+          [
+            0,
+            0,
+            17,
+            0,
+            7,
+            15,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            14,
+            22,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            10,
+            0,
+            11,
+            0,
+            0,
+            0,
+            0,
+            17
+          ],
+          [
+            0,
+            0,
+            20,
+            0,
+            0,
+            20,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            35,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            47,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            28,
+            0
+          ],
+          [
+            0,
+            8,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            19,
+            7
+          ]
+        ]
+      }
+    }
+  },
+  "model": {
+    "name": "echo_event_model_hgb_v1",
+    "val": {
+      "accuracy": 0.9821,
+      "macro_f1": 0.9785,
+      "per_class": {
+        "PERSON_ENTERED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 19
+        },
+        "PERSON_EXITED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 25
+        },
+        "OBJECT_MOVED": {
+          "precision": 1.0,
+          "recall": 0.9143,
+          "f1": 0.9552,
+          "support": 35
+        },
+        "OBJECT_LEFT_BEHIND": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 39
+        },
+        "OBJECT_PICKED_UP": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 27
+        },
+        "OBJECT_DROPPED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 29
+        },
+        "CROWD_FORMED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 35
+        },
+        "CROWD_DISPERSED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 28
+        },
+        "OBJECT_STATIONARY": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.8889,
+          "support": 16
+        },
+        "UNKNOWN": {
+          "precision": 0.96,
+          "recall": 0.9231,
+          "f1": 0.9412,
+          "support": 26
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "PERSON_ENTERED",
+          "PERSON_EXITED",
+          "OBJECT_MOVED",
+          "OBJECT_LEFT_BEHIND",
+          "OBJECT_PICKED_UP",
+          "OBJECT_DROPPED",
+          "CROWD_FORMED",
+          "CROWD_DISPERSED",
+          "OBJECT_STATIONARY",
+          "UNKNOWN"
+        ],
+        "matrix": [
+          [
+            19,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            25,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            32,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            1
+          ],
+          [
+            0,
+            0,
+            0,
+            39,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            27,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            29,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            35,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            28,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            16,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            24
+          ]
+        ]
+      }
+    },
+    "test": {
+      "accuracy": 0.9921,
+      "macro_f1": 0.9906,
+      "per_class": {
+        "PERSON_ENTERED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 46
+        },
+        "PERSON_EXITED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 36
+        },
+        "OBJECT_MOVED": {
+          "precision": 1.0,
+          "recall": 0.9744,
+          "f1": 0.987,
+          "support": 39
+        },
+        "OBJECT_LEFT_BEHIND": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 37
+        },
+        "OBJECT_PICKED_UP": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 38
+        },
+        "OBJECT_DROPPED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 40
+        },
+        "CROWD_FORMED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 36
+        },
+        "CROWD_DISPERSED": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "support": 47
+        },
+        "OBJECT_STATIONARY": {
+          "precision": 0.9032,
+          "recall": 1.0,
+          "f1": 0.9492,
+          "support": 28
+        },
+        "UNKNOWN": {
+          "precision": 1.0,
+          "recall": 0.9412,
+          "f1": 0.9697,
+          "support": 34
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "PERSON_ENTERED",
+          "PERSON_EXITED",
+          "OBJECT_MOVED",
+          "OBJECT_LEFT_BEHIND",
+          "OBJECT_PICKED_UP",
+          "OBJECT_DROPPED",
+          "CROWD_FORMED",
+          "CROWD_DISPERSED",
+          "OBJECT_STATIONARY",
+          "UNKNOWN"
+        ],
+        "matrix": [
+          [
+            46,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            36,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            38,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            37,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            38,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            40,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            36,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            47,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            28,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            32
+          ]
+        ]
+      }
+    }
+  }
+}

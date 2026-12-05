@@ -1,0 +1,6 @@
+pillow
+numpy
+requests
+# real-camera mode:
+# ultralytics              # YOLOv8 + ByteTrack
+# opencv-python

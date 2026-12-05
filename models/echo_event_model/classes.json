@@ -1,0 +1,33 @@
+{
+  "classes": [
+    "PERSON_ENTERED",
+    "PERSON_EXITED",
+    "OBJECT_MOVED",
+    "OBJECT_LEFT_BEHIND",
+    "OBJECT_PICKED_UP",
+    "OBJECT_DROPPED",
+    "CROWD_FORMED",
+    "CROWD_DISPERSED",
+    "OBJECT_STATIONARY",
+    "UNKNOWN"
+  ],
+  "event_type_map": {
+    "PERSON_ENTERED": "object_appeared",
+    "PERSON_EXITED": "object_last_seen",
+    "OBJECT_MOVED": "object_moved",
+    "OBJECT_LEFT_BEHIND": "object_left_behind",
+    "OBJECT_PICKED_UP": "object_picked_up",
+    "OBJECT_DROPPED": "object_dropped",
+    "CROWD_FORMED": "crowd_formed",
+    "CROWD_DISPERSED": "crowd_dispersed",
+    "OBJECT_STATIONARY": "object_stationary",
+    "UNKNOWN": null
+  },
+  "model_emits": [
+    "OBJECT_MOVED",
+    "OBJECT_LEFT_BEHIND",
+    "OBJECT_PICKED_UP",
+    "OBJECT_DROPPED",
+    "OBJECT_STATIONARY"
+  ]
+}

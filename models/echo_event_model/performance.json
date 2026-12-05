@@ -1,0 +1,12 @@
+{
+  "artifact_load_ms": 916.8,
+  "model_size_mb": 1.98,
+  "classify_latency_ms": {
+    "n": 381,
+    "median": 4.3,
+    "p95": 6.27,
+    "max": 9.5
+  },
+  "cadence_by_design": "ModelEventRule evaluates each camera every 4s over a 24s window - never per frame",
+  "note": "measured on this sandbox CPU; includes feature extraction + predict_proba"
+}
