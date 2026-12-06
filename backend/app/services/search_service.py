@@ -564,8 +564,19 @@ def search(db: Session, query: str, limit: int = 8, recording_id: str | None = N
         sql_events = []
         vec_hits = []
         ranked = []
+
     else:
-        sql_events = _sql_arm(db, p)
+      sql_events = _sql_arm(db, p, limit=max(limit, 1))
+      if p.intent == "event_list":
+        vec_hits = []
+        ranked = [
+            (ev.event_id, 1.0, {
+                "source": "event_list_sql",
+                "sql_rank": i + 1,
+            })
+            for i, ev in enumerate(sql_events)
+        ]
+      else:
         vec_hits = _vector_arm(p)
         ranked = _fuse_and_rank(p, sql_events, vec_hits, now)
 
@@ -608,7 +619,7 @@ def search(db: Session, query: str, limit: int = 8, recording_id: str | None = N
 
     # Merge stored Observation sightings when no unknown_object guard fired
     honest_miss = p.unknown_object is not None and not p.mapped_classes
-    if not honest_miss:
+    if not honest_miss and p.intent != "event_list":
         obs_hits = _observation_candidates(db, p, cam_map, limit=limit, recording_id=recording_id)
         for oh in obs_hits:
             color_note = None
@@ -673,6 +684,24 @@ def search(db: Session, query: str, limit: int = 8, recording_id: str | None = N
     else:
         answer = _answer_sentence(p, top_item)
 
+    if p.intent == "event_list":
+       if p.event_types == ["object_last_seen"]:
+        event_label = "disappearance"
+       elif p.event_types == ["object_appeared"]:
+        event_label = "appearance"
+       else:
+        event_label = "matching"
+
+       if results:
+        answer = (
+            f"Found {len(results)} {event_label} event(s), "
+            "ordered newest first. Last-seen events mean tracking "
+            "ended or an object disappeared from camera view; "
+            "they do not confirm physical removal."
+        )
+       else:
+        answer = f"No matching {event_label} events were found."
+
     provenance = top_item["provenance"] if top_item else None
     if p.intent == "fuzzy_memory" and top_item is not None:
         provenance = "POSSIBLE MATCH"
@@ -691,7 +720,11 @@ def search(db: Session, query: str, limit: int = 8, recording_id: str | None = N
         "answer": answer,
         "provenance": None if honest_miss else provenance,
         "confidence": (None if honest_miss or not top_item else top_item.get("confidence")),
-        "grounded_on": [] if (honest_miss or not top_item) else [top_item["event_id"]],
+        "grounded_on": (
+         [r["event_id"] for r in results]
+         if p.intent == "event_list"
+         else ([] if (honest_miss or not top_item) else [top_item["event_id"]])
+    ),
         "results": results,
         "latency_ms": latency_ms,
         "memory_size": get_vector_store().count(),

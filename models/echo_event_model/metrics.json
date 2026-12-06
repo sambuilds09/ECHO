@@ -413,8 +413,8 @@
   "model": {
     "name": "echo_event_model_hgb_v1",
     "val": {
-      "accuracy": 0.9821,
-      "macro_f1": 0.9785,
+      "accuracy": 0.9928,
+      "macro_f1": 0.9901,
       "per_class": {
         "PERSON_ENTERED": {
           "precision": 1.0,
@@ -430,8 +430,8 @@
         },
         "OBJECT_MOVED": {
           "precision": 1.0,
-          "recall": 0.9143,
-          "f1": 0.9552,
+          "recall": 1.0,
+          "f1": 1.0,
           "support": 35
         },
         "OBJECT_LEFT_BEHIND": {
@@ -465,15 +465,15 @@
           "support": 28
         },
         "OBJECT_STATIONARY": {
-          "precision": 0.8,
+          "precision": 0.8889,
           "recall": 1.0,
-          "f1": 0.8889,
+          "f1": 0.9412,
           "support": 16
         },
         "UNKNOWN": {
-          "precision": 0.96,
+          "precision": 1.0,
           "recall": 0.9231,
-          "f1": 0.9412,
+          "f1": 0.96,
           "support": 26
         }
       },
@@ -518,14 +518,14 @@
           [
             0,
             0,
-            32,
+            35,
             0,
             0,
             0,
             0,
             0,
-            2,
-            1
+            0,
+            0
           ],
           [
             0,
@@ -615,8 +615,8 @@
       }
     },
     "test": {
-      "accuracy": 0.9921,
-      "macro_f1": 0.9906,
+      "accuracy": 0.9948,
+      "macro_f1": 0.9935,
       "per_class": {
         "PERSON_ENTERED": {
           "precision": 1.0,
@@ -632,8 +632,8 @@
         },
         "OBJECT_MOVED": {
           "precision": 1.0,
-          "recall": 0.9744,
-          "f1": 0.987,
+          "recall": 1.0,
+          "f1": 1.0,
           "support": 39
         },
         "OBJECT_LEFT_BEHIND": {
@@ -667,9 +667,9 @@
           "support": 47
         },
         "OBJECT_STATIONARY": {
-          "precision": 0.9032,
+          "precision": 0.9333,
           "recall": 1.0,
-          "f1": 0.9492,
+          "f1": 0.9655,
           "support": 28
         },
         "UNKNOWN": {
@@ -720,13 +720,13 @@
           [
             0,
             0,
-            38,
+            39,
             0,
             0,
             0,
             0,
             0,
-            1,
+            0,
             0
           ],
           [

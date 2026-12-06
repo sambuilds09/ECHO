@@ -134,60 +134,112 @@ class YoloByteTrackDetector:
         return out
 
     def track_frame(self, frame) -> list[tuple[int, Detection]]:
-        """Run YOLO + ByteTrack (+ hybrid fusion & temporal label stabilizer) on one BGR frame."""
-        infer_conf = min(self.conf, self.unknown_conf)
-        dets: list[tuple[int, Detection]] = []
+        """Run YOLO, fuse detections, and use one shared ByteTrack tracker."""
         if self.detector_mode == "coco":
-            r = self.model.track(frame, persist=True, conf=self.conf,
-                                 device=self.device, verbose=False,
-                                 tracker="bytetrack.yaml")[0]
+            r = self.model.track(
+                frame, persist=True, conf=self.conf,
+                device=self.device, verbose=False,
+                tracker="bytetrack.yaml"
+            )[0]
+
+            dets = []
             if r.boxes is not None and r.boxes.id is not None:
-                for box, tid, conf_v, cls_i in zip(r.boxes.xywh, r.boxes.id,
-                                                   r.boxes.conf, r.boxes.cls):
+                for box, tid, conf_v, cls_i in zip(
+                    r.boxes.xywh, r.boxes.id, r.boxes.conf, r.boxes.cls
+                ):
                     name = normalize_label(str(self.model.names[int(cls_i)]))
                     if self.class_whitelist is not None and name not in self.class_whitelist:
                         continue
+
                     cx, cy, w, h = [float(v) for v in box]
-                    stab_cls, stab_conf = self.stabilizer.update(int(tid), name, float(conf_v))
-                    det = Detection(cls=stab_cls, conf=stab_conf,
-                                    bbox=(int(cx - w / 2), int(cy - h / 2), int(w), int(h)))
+                    stab_cls, stab_conf = self.stabilizer.update(
+                        int(tid), name, float(conf_v)
+                    )
+                    det = Detection(
+                        cls=stab_cls,
+                        conf=stab_conf,
+                        bbox=(int(cx - w / 2), int(cy - h / 2), int(w), int(h))
+                    )
                     dets.append((int(tid), det))
-        else:
-            # Hybrid or Specialized: use base tracker for track IDs + fuse detections
-            coco_raw = (self._raw_predict(self.model, frame, "coco", infer_conf)
-                        if self.model is not None else [])
-            spec_raw = (self._raw_predict(self.specialized_model, frame, "specialized", infer_conf)
-                        if self.specialized_model is not None else [])
-            fused = fuse_detections(
-                coco_raw, spec_raw,
-                unknown_conf=self.unknown_conf, accept_conf=self.conf,
+            return dets
+
+        # Initialize one shared ByteTrack tracker for fused detections.
+        if getattr(self, "shared_tracker", None) is None:
+            from ultralytics.trackers.byte_tracker import BYTETracker
+            from ultralytics.utils import IterableSimpleNamespace, YAML
+            from ultralytics.utils.checks import check_yaml
+
+            tracker_config = check_yaml("bytetrack.yaml")
+            tracker_args = IterableSimpleNamespace(**YAML.load(tracker_config))
+            self.shared_tracker = BYTETracker(args=tracker_args)
+
+        import numpy as np
+        import torch
+        from ultralytics.engine.results import Boxes
+
+        infer_conf = min(self.conf, self.unknown_conf)
+
+        coco_raw = (
+            self._raw_predict(self.model, frame, "coco", infer_conf)
+            if self.model is not None else []
+        )
+        spec_raw = (
+            self._raw_predict(self.specialized_model, frame, "specialized", infer_conf)
+            if self.specialized_model is not None else []
+        )
+
+        fused = fuse_detections(
+            coco_raw, spec_raw,
+            unknown_conf=self.unknown_conf,
+            accept_conf=self.conf,
+        )
+
+        # Apply the class whitelist before tracking.
+        fused = [
+            item for item in fused
+            if self.class_whitelist is None
+            or item["cls"] == "unknown"
+            or item["cls"] in self.class_whitelist
+        ]
+
+        # ByteTrack input: x1, y1, x2, y2, confidence, class.
+        # Class is fixed because ECHO restores semantic labels from fused items.
+        rows = []
+        for item in fused:
+            x, y, w, h = item["bbox"]
+            rows.append([
+                x, y, x + w, y + h,
+                float(item["conf"]), 0
+            ])
+
+        height, width = frame.shape[:2]
+        data = np.asarray(rows, dtype=np.float32).reshape(-1, 6)
+        boxes = Boxes(torch.from_numpy(data), (height, width)).cpu().numpy()
+
+        tracked = self.shared_tracker.update(boxes, frame)
+
+        dets = []
+        for track in tracked:
+            fused_index = int(track[7])
+            track_id = int(track[4])
+
+            if not 0 <= fused_index < len(fused):
+                continue
+
+            item = fused[fused_index]
+            stab_cls, stab_conf = self.stabilizer.update(
+                track_id, item["cls"], item["conf"]
             )
-            primary = self.model or self.specialized_model
-            tr_res = primary.track(frame, persist=True, conf=infer_conf,
-                                   device=self.device, verbose=False,
-                                   tracker="bytetrack.yaml")[0]
-            tr_boxes = []
-            if tr_res.boxes is not None and tr_res.boxes.id is not None:
-                for box, tid in zip(tr_res.boxes.xywh, tr_res.boxes.id):
-                    cx, cy, w, h = [float(v) for v in box]
-                    tr_boxes.append((int(tid), (int(cx - w / 2), int(cy - h / 2), int(w), int(h))))
-            next_fallback_tid = (max((t for t, _ in tr_boxes), default=0) + 1)
-            for item in fused:
-                if (self.class_whitelist is not None
-                        and item["cls"] != "unknown"
-                        and item["cls"] not in self.class_whitelist):
-                    continue
-                best_tid, best_iou = None, 0.0
-                for tid, tbox in tr_boxes:
-                    iou = bbox_iou(item["bbox"], tbox)
-                    if iou > 0.35 and iou > best_iou:
-                        best_iou = iou
-                        best_tid = tid
-                if best_tid is None:
-                    best_tid = next_fallback_tid
-                    next_fallback_tid += 1
-                stab_cls, stab_conf = self.stabilizer.update(best_tid, item["cls"], item["conf"])
-                dets.append((best_tid, Detection(cls=stab_cls, conf=stab_conf, bbox=item["bbox"])))
+
+            dets.append((
+                track_id,
+                Detection(
+                    cls=stab_cls,
+                    conf=stab_conf,
+                    bbox=item["bbox"]
+                )
+            ))
+
         return dets
 
     def frames(self):

@@ -59,6 +59,7 @@ INTENTS = [
     ("person_query",    r"\bperson\s*#?\d+\b|\bhow many (?:people|persons)\b|\bmovement timeline\b"),
     ("compare_query",   r"\bcompare\b|\bwhat (?:has )?changed\b|\bdifference between\b|\bchanged since\b|\bversus\b|\bvs\.?\b"),
     ("track_query",     r"\btrack\s*#?\d+\b"),
+    ("event_list", r"\b(?:show|list|display|find|get)\b.*\b(?:all|everything|events?|disappear(?:ance|ed|ing)?|appear(?:ance|ed|ing)?)\b|\b(?:all|everything)\b.*\b(?:disappear(?:ance|ed|ing)?|appear(?:ance|ed|ing)?)\b"),
     ("fuzzy_memory",    r"\b(?:don'?t|do not|can'?t|cannot) (?:remember|recall|find)\b|\bforgot\b|\bmisplaced\b|\bsomewhere\b|\blost my\b"),
     ("crowd_query",     r"\bcrowd|gather|group of people|crowded\b"),
     ("locate_last",     r"\b(last seen|last detected|last observed|last observation|where (was|is|did)|left|location of|find (my|the))\b"),
@@ -72,6 +73,7 @@ _LOCATE_TYPES = ["object_last_seen", "object_appeared", "object_moved",
                  "object_stationary", "zone_exit", "object_missing"]
 
 EVENT_TYPES_BY_INTENT = {
+    "event_list": None,
     "locate_last":     _LOCATE_TYPES,
     "temporal_lookup": None,   # no restriction
     "crowd_query":     ["crowd_formed", "crowd_dispersed"],
@@ -161,6 +163,12 @@ def parse(query: str, cameras: list[dict], now: float | None = None,
             p.intent = intent
             break
     p.event_types = EVENT_TYPES_BY_INTENT[p.intent]
+
+    if p.intent == "event_list":
+        if re.search(r"\b(disappear(?:ance|ed|ing)?|last seen|vanished)\b", q):
+            p.event_types = ["object_last_seen"]
+        elif re.search(r"\b(appear(?:ance|ed|ing)?|arrived)\b", q):
+            p.event_types = ["object_appeared"]
 
     if m := re.search(r"\btrack\s*#?(\d+)\b", q):
         p.track_number = int(m.group(1))

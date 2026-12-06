@@ -1,0 +1,30 @@
+{
+  "model_type": "HistGradientBoostingClassifier",
+  "sklearn_params": {
+    "categorical_features": "from_dtype",
+    "class_weight": null,
+    "early_stopping": true,
+    "interaction_cst": null,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": 3,
+    "max_features": 1.0,
+    "max_iter": 300,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 20,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "unknown_threshold_default": 0.6,
+  "training_data": "data/training (synthetic, see metadata/dataset.json)",
+  "trained_at_unix": 1796471537.047974,
+  "train_seconds": 3.23
+}

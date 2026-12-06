@@ -77,3 +77,24 @@ def test_all_coco_everyday_and_dynamic_known_classes():
     p3 = parse("where was the elephant last seen", CAMS, NOW, known_classes=["elephant"])
     assert p3.mapped_classes == ["elephant"]
     assert p3.unknown_object is None
+
+
+def test_disappearance_event_list():
+    p = parse("Show all disappearance events from camera cam_02", CAMS, NOW)
+    assert p.intent == "event_list"
+    assert p.event_types == ["object_last_seen"]
+    assert p.camera_ids == ["cam_02"]
+
+
+def test_everything_that_disappeared():
+    p = parse("Show me everything that disappeared from the Seminar Hall", CAMS, NOW)
+    assert p.intent == "event_list"
+    assert p.event_types == ["object_last_seen"]
+    assert p.camera_ids == ["cam_02"]
+
+
+def test_appearance_event_list():
+    p = parse("List all appearance events from camera cam_01", CAMS, NOW)
+    assert p.intent == "event_list"
+    assert p.event_types == ["object_appeared"]
+    assert p.camera_ids == ["cam_01"]

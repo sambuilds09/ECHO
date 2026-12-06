@@ -7,6 +7,7 @@ artifact is unavailable (the rule must then be a safe no-op — also tested).
 import os
 import sys
 from pathlib import Path
+from collections import deque
 
 import pytest
 
@@ -104,3 +105,88 @@ def test_engine_integrates_model_rule_without_breaking():
     if MODEL_AVAILABLE:
         assert eng.model_rule is not None
     eng.on_frame([], [], 0.0)                           # no crash on empty frame
+
+
+def test_missing_track_does_not_create_fake_observations(monkeypatch):
+    monkeypatch.setenv("ECHO_EVENT_MODEL", "0")
+    rule = ModelEventRule({})
+
+    tr = _track(2, "backpack", (100, 100, 55, 60))
+
+    # Genuine observation
+    rule._record([tr], 1.0)
+    uid = tr.uid
+    assert len(rule.history[uid]["obs"]) == 1
+
+    # Tracker says the object is missing.
+    tr.status = "MISSING"
+    rule._record([tr], 2.0)
+
+    # The old bounding box must not be recorded as a fresh detection.
+    assert len(rule.history[uid]["obs"]) == 1
+
+    # Object is detected again.
+    tr.status = "CONFIRMED"
+    rule._record([tr], 3.0)
+
+    assert len(rule.history[uid]["obs"]) == 2
+    assert rule.history[uid]["obs"][-1][0] == 3.0
+
+
+def test_history_pruning_keeps_recent_window_and_anchor(monkeypatch):
+    monkeypatch.setenv("ECHO_EVENT_MODEL", "0")
+    rule = ModelEventRule({})
+
+    tr = _track(2, "backpack", (100, 100, 55, 60))
+    rule.history[tr.uid] = {
+        "cls": "backpack",
+        "track_id": tr.track_id,
+        "obs": deque([
+            (1.0, 100, 100, 55, 60),
+            (10.0, 110, 100, 55, 60),
+            (20.0, 120, 100, 55, 60),
+            (30.0, 130, 100, 55, 60),
+        ])
+    }
+
+    rule._prune_history(40.0)
+
+    timestamps = [o[0] for o in rule.history[tr.uid]["obs"]]
+    assert timestamps == [10.0, 20.0, 30.0]
+
+
+def test_stale_history_cleanup_also_clears_pending(monkeypatch):
+    monkeypatch.setenv("ECHO_EVENT_MODEL", "0")
+    rule = ModelEventRule({})
+
+    tr = _track(2, "backpack", (100, 100, 55, 60))
+    rule.history[tr.uid] = {
+        "cls": "backpack",
+        "track_id": tr.track_id,
+        "obs": deque([(1.0, 100, 100, 55, 60)])
+    }
+    rule.pending[tr.uid] = ("object_left_behind", 1)
+
+    rule._prune_history(70.0)
+
+    assert tr.uid not in rule.history
+    assert tr.uid not in rule.pending
+def test_lost_track_metadata_is_recorded(monkeypatch):
+    monkeypatch.setenv("ECHO_EVENT_MODEL", "0")
+    rule = ModelEventRule({})
+
+    tr = _track(99, "backpack", (100, 120, 50, 60))
+    tr.last_seen = 12.0
+    tr.last_bbox = (100, 120, 50, 60)
+
+    rule._record([tr], 12.0)
+    rule._record_lost([tr], 15.0)
+
+    lost = rule.lost_tracks[tr.uid]
+
+    assert lost["class"] == "backpack"
+    assert lost["track_id"] == tr.track_id
+    assert lost["last_seen"] == 12.0
+    assert lost["lost_at"] == 15.0
+    assert lost["last_observation"] is not None
+    assert lost["last_bbox"] == (100, 120, 50, 60)

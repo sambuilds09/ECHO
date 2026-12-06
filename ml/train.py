@@ -111,7 +111,7 @@ def train_real(mode: str, out_dir: Path):
     print(f"training composition: {composition}")
 
     base = RuleBaseline()
-    clf = make_learned_model()
+    clf = make_learned_model(max_depth=3, learning_rate=0.05)
     t0 = time.time()
     clf.fit(tr_X, tr_y)
     train_s = time.time() - t0
@@ -164,7 +164,7 @@ def train_synthetic(artifact_dir: Path = ARTIFACT_DIR):
           f"test acc={base_test['accuracy']:.3f} macroF1={base_test['macro_f1']:.3f}")
 
     # ---------------- learned model ----------------
-    clf = make_learned_model()
+    clf = make_learned_model(max_depth=3, learning_rate=0.05)
     t0 = time.time()
     clf.fit(parts["train"][0], parts["train"][1])
     train_s = time.time() - t0

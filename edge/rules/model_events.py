@@ -67,24 +67,64 @@ class ModelEventRule:
         self.last_eval = -1e18
         self.emitted: dict[str, dict] = {}   # uid -> {type: ts}
         self.pending: dict[str, tuple] = {}  # uid -> (terminal_type, streak)
-
+        self.lost_tracks: dict[str, dict] = {}
     # ------------------------------------------------------------ helpers --
     def _record(self, tracks, ts):
-        for tr in tracks:
-            h = self.history.setdefault(tr.uid, {
-                "cls": tr.cls, "track_id": tr.track_id, "obs": deque()})
-            x, y, w, h_ = tr.last_bbox
-            h["obs"].append((ts, x + w / 2, y + h_ / 2, w, h_))
+      for tr in tracks:
+        if tr.status != "CONFIRMED":
+            continue
+
+        h = self.history.setdefault(tr.uid, {
+            "cls": tr.cls,
+            "track_id": tr.track_id,
+            "obs": deque()
+        })
+
+        x, y, w, h_ = tr.last_bbox
+
+        h["obs"].append((
+            ts,
+            x + w / 2,
+            y + h_ / 2,
+            w,
+            h_
+        ))
+
+    def _record_lost(self, newly_lost, ts):
+        for tr in newly_lost:
+            history = self.history.get(tr.uid)
+            observations = history["obs"] if history else None
+
+            self.lost_tracks[tr.uid] = {
+                "class": tr.cls,
+                "track_id": tr.track_id,
+                "last_seen": tr.last_seen,
+                "lost_at": ts,
+                "last_observation": (
+                    observations[-1] if observations else None
+                ),
+                "last_bbox": tuple(tr.last_bbox),
+            }
+
+
+    def _prune_history(self, ts):
         cutoff = ts - self.WINDOW_S
-        stale = []
-        for uid, h in self.history.items():
-            while h["obs"] and h["obs"][0][0] < cutoff:
-                h["obs"].popleft()
-            if not h["obs"]:
-                stale.append(uid)
-        for uid in stale:
-            del self.history[uid]
-            self.emitted.pop(uid, None)
+        stale_before = ts - (
+            self.WINDOW_S + self.SETTLE_S + self.ABSENT_S
+        )
+
+        for uid, h in list(self.history.items()):
+            obs = h["obs"]
+
+            # Keep recent observations and one older anchor.
+            while len(obs) > 1 and obs[1][0] < cutoff:
+                obs.popleft()
+
+            # Remove histories that have been inactive too long.
+            if not obs or obs[-1][0] < stale_before:
+                self.history.pop(uid, None)
+                self.pending.pop(uid, None)
+
 
     def _sequence_for(self, focus_uid, ctx):
         """Window sequence: the focus object + all person context tracks."""
@@ -177,6 +217,8 @@ class ModelEventRule:
         if not self.enabled:
             return []
         self._record([t for t in tracks if t.status in ("CONFIRMED", "MISSING")], ts)
+        self._record_lost(newly_lost, ts)
+        self._prune_history(ts)
         if ts - self.last_eval < self.EVAL_EVERY_S:
             return []
         self.last_eval = ts
