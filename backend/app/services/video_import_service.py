@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..config import (
@@ -271,6 +271,12 @@ def _execute_processing(
 
         sampled_ts: list[float] = []
         processed = 0
+        total_detections = 0
+        unique_classes: set[str] = set()
+        warning_messages: list[str] = []
+        started_at = time.time()
+        person_tracks_seen: set[str] = set()
+        object_tracks_seen: set[str] = set()
 
         for msg in iter_imported_video_frames(
             abs_path,
@@ -293,7 +299,13 @@ def _execute_processing(
                 person_tracking_service.ingest_person_frame(
                     db,
                     {
-                        **msg["person_payload"],
+                        "camera_id": rec.camera_id,
+                        "frame_w": rec.width,
+                        "frame_h": rec.height,
+                        "visible_person_count": 0,
+                        "people": [],
+                        "objects": [],
+                        "events": msg["person_payload"].get("events") or [],
                         "session_id": rec.session_id,
                         "recording_id": rec.recording_id,
                         "ts": msg["ts"],
@@ -306,6 +318,17 @@ def _execute_processing(
                 ts = msg["ts"]
                 sampled_ts.append(ts)
                 processed += 1
+                total_detections += len(msg.get("objects") or [])
+                for item in msg.get("objects") or []:
+                    cls = str(item.get("object_class") or "").strip().lower()
+                    if cls:
+                        unique_classes.add(cls)
+                    track_uid = item.get("track_uid")
+                    if track_uid:
+                        if cls == "person":
+                            person_tracks_seen.add(track_uid)
+                        else:
+                            object_tracks_seen.add(track_uid)
 
                 if msg["objects"]:
                     memory_service.ingest_observation(
@@ -347,6 +370,46 @@ def _execute_processing(
         rec.frame_timestamps_json = sampled_ts
         if sampled_ts:
             rec.end_ts = max(float(rec.end_ts or rec.start_ts), sampled_ts[-1])
+
+        observations_count = db.scalar(
+            select(func.count()).select_from(Observation).where(
+                Observation.recording_id == recording_id
+            )
+        ) or 0
+        evidence_count = db.scalar(
+            select(func.count()).select_from(Observation).where(
+                Observation.recording_id == recording_id,
+                Observation.snapshot_path.is_not(None),
+            )
+        ) or 0
+        person_track_count = db.scalar(
+            select(func.count()).select_from(PersonSessionTrack).where(
+                PersonSessionTrack.recording_id == recording_id
+            )
+        ) or 0
+        object_track_count = len(object_tracks_seen)
+        if total_detections == 0:
+            warning_messages.append(
+                "No supported objects were detected; this is not a successful intelligence extraction."
+            )
+        if processed == 0:
+            warning_messages.append("No frames were processed.")
+
+        rec.analysis_summary = {
+            "extraction_status": "NO_USEFUL_DETECTIONS" if total_detections == 0 else "DETECTIONS_FOUND",
+            "total_frames_processed": processed,
+            "total_detections": total_detections,
+            "unique_object_classes": sorted(unique_classes),
+            "person_tracks": person_track_count,
+            "object_tracks": object_track_count,
+            "observation_count": observations_count,
+            "evidence_count": evidence_count,
+            "processing_duration_s": round(time.time() - started_at, 3),
+            "warnings": warning_messages,
+            "errors": [],
+        }
+        if total_detections == 0:
+            rec.processing_error = "Processing completed without useful detections."
         db.commit()
     except Exception as exc:
         try:
@@ -424,10 +487,12 @@ def cancel_processing(db: Session, recording_id: str) -> dict:
         th = _WORKER_THREADS.get(recording_id)
     if ev is not None:
         ev.set()
+    rec.processing_status = "cancelled"
+    rec.processing_error = "Processing cancelled by user"
+    rec.processing_progress = min(float(rec.processing_progress or 0.0), 99.0)
+    db.commit()
     if th is None and rec.processing_status in ("queued", "processing"):
-        rec.processing_status = "cancelled"
-        rec.processing_error = "Processing cancelled by user"
-        db.commit()
+        pass
     elif th is not None:
         th.join(timeout=3.0)
         db.expire_all()

@@ -97,7 +97,14 @@ def _observation_candidates(db: Session, p: ParsedQuery, cam_map: dict,
         q = q.where(Observation.recording_id == recording_id)
     elif p.camera_ids:
         q = q.where(Observation.camera_id.in_(p.camera_ids))
-    if p.time_range:
+    if p.relative_time_range:
+        lo = p.relative_time_range[0]
+        hi = p.relative_time_range[1]
+        if lo is not None:
+            q = q.where(Observation.video_offset_s >= lo)
+        if hi is not None:
+            q = q.where(Observation.video_offset_s <= hi)
+    elif p.time_range:
         q = q.where(Observation.ts >= p.time_range[0], Observation.ts <= p.time_range[1])
     obs_list = list(db.execute(q.order_by(Observation.ts.desc()).limit(100)).scalars())
 
@@ -523,6 +530,19 @@ def search(db: Session, query: str, limit: int = 8, recording_id: str | None = N
     zones = _known_zones(db)
     known_classes = _known_object_classes(db, recording_id=recording_id)
     p = parse(query, cameras, now, zones=zones, known_classes=known_classes)
+
+    if p.relative_time_error:
+        return {
+            "query": query,
+            "parsed": p.dict(),
+            "answer": f"Invalid video timestamp range: {p.relative_time_error}",
+            "provenance": None,
+            "confidence": None,
+            "grounded_on": [],
+            "results": [],
+            "latency_ms": int((time.time() - t0) * 1000),
+            "memory_size": get_vector_store().count(),
+        }
 
     if recording_id is not None:
         cam_map = {c["camera_id"]: c["name"] for c in cameras}

@@ -92,6 +92,7 @@ def run_camera(camera_id: str, detector, uplink: Uplink, cfg: dict,
                 frame.save(buf, format="JPEG", quality=80)
                 raw_jpeg = buf.getvalue()
             meta = live_view.detections_meta(dets, cam_status, mode, person_map=person_map)
+            meta["frame_quality"] = getattr(detector, "last_quality", None)
             meta["people"] = p_payload["people"]
             resp = uplink.send_snapshot(camera_id, jpeg, ts, meta=meta, raw_jpeg=raw_jpeg)
             if isinstance(resp, dict) and resp.get("recording_id") is not None:
@@ -101,7 +102,11 @@ def run_camera(camera_id: str, detector, uplink: Uplink, cfg: dict,
         if now - last_beat >= heartbeat_every:
             last_beat = now
             uplink.send_heartbeat(camera_id,
-                                  live_view.detections_meta(dets, cam_status, mode, person_map=person_map))
+                                  live_view.detections_meta(
+                                      dets, cam_status, mode,
+                                      person_map=person_map,
+                                      frame_quality=getattr(detector, "last_quality", None),
+                                  ))
 
     # end of stream: flush remaining person exits & stop recording if started
     if last_frame:

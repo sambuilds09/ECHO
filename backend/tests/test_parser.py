@@ -77,3 +77,25 @@ def test_all_coco_everyday_and_dynamic_known_classes():
     p3 = parse("where was the elephant last seen", CAMS, NOW, known_classes=["elephant"])
     assert p3.mapped_classes == ["elephant"]
     assert p3.unknown_object is None
+
+
+def test_relative_video_ranges():
+    p = parse("find evidence between 4 and 10 seconds", CAMS, NOW)
+    assert p.relative_time_range == (4.0, 10.0)
+    assert p.relative_time_error is None
+
+    p = parse("show detections before 8 seconds", CAMS, NOW)
+    assert p.relative_time_range == (0.0, 8.0)
+
+    p = parse("show detections after 12 seconds", CAMS, NOW)
+    assert p.relative_time_range == (12.0, None)
+
+
+def test_invalid_reversed_relative_video_ranges():
+    p = parse("find evidence between 20 and 10 seconds", CAMS, NOW)
+    assert p.relative_time_error is not None
+
+
+def test_malformed_relative_video_range():
+    p = parse("find evidence between four and ten seconds", CAMS, NOW)
+    assert p.relative_time_error is not None

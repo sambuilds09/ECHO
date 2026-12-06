@@ -82,6 +82,10 @@ class YoloByteTrackDetector:
             specialized_model_path or os.getenv("YOLO_SPECIALIZED_MODEL") or None
         )
         self.conf = conf if conf is not None else float(os.getenv("YOLO_CONFIDENCE", "0.35"))
+        self.person_conf = float(os.getenv("YOLO_PERSON_CONFIDENCE", str(self.conf)))
+        self.imgsz = int(os.getenv("YOLO_IMGSZ", "640"))
+        if self.imgsz not in (320, 416, 480, 640, 960, 1280):
+            raise ValueError("YOLO_IMGSZ must be one of 320, 416, 480, 640, 960, or 1280")
         self.unknown_conf = (
             unknown_conf if unknown_conf is not None
             else float(os.getenv("YOLO_UNKNOWN_CONFIDENCE", "0.25"))
@@ -116,9 +120,41 @@ class YoloByteTrackDetector:
         self.stabilizer = TemporalLabelStabilizer(accept_conf=self.conf)
         self.camera = CameraSource(source, loop_file=loop_file) if source is not None else None
         self.last_detections: list = []     # for live-view metadata
+        self.last_quality: dict | None = None
+        self.require_valid_quality = (
+            os.getenv("YOLO_REQUIRE_VALID_QUALITY", "true").lower() in ("1", "true", "yes")
+        )
+
+    def assess_frame_quality(self, frame) -> dict:
+        import cv2
+        import numpy as np
+        if frame is None or getattr(frame, "size", 0) == 0:
+            return {"valid": False, "reason": "empty frame"}
+        h, w = frame.shape[:2]
+        if len(frame.shape) != 3 or frame.shape[2] != 3:
+            return {"valid": False, "reason": "frame is not 3-channel BGR"}
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        mean_luma = float(gray.mean())
+        laplacian = float(cv2.Laplacian(gray, cv2.CV_64F).var())
+        quality = {
+            "valid": bool(mean_luma >= 20.0 and laplacian >= 20.0),
+            "width": int(w),
+            "height": int(h),
+            "luma_mean": round(mean_luma, 3),
+            "luma_median": round(float(np.median(gray)), 3),
+            "luma_min": int(gray.min()),
+            "luma_max": int(gray.max()),
+            "laplacian_variance": round(laplacian, 3),
+        }
+        if mean_luma < 20.0:
+            quality["reason"] = "Very dark frame; YOLO inference skipped"
+        elif laplacian < 20.0:
+            quality["reason"] = "Low texture/blur frame; YOLO inference skipped"
+        return quality
 
     def _raw_predict(self, model, frame, source_tag: str, infer_conf: float) -> list[dict]:
-        r = model.predict(frame, conf=infer_conf, device=self.device, verbose=False)[0]
+        r = model.predict(frame, conf=infer_conf, imgsz=self.imgsz,
+                          device=self.device, verbose=False)[0]
         out: list[dict] = []
         if r.boxes is None:
             return out
@@ -135,10 +171,14 @@ class YoloByteTrackDetector:
 
     def track_frame(self, frame) -> list[tuple[int, Detection]]:
         """Run YOLO + ByteTrack (+ hybrid fusion & temporal label stabilizer) on one BGR frame."""
+        self.last_quality = self.assess_frame_quality(frame)
+        if self.require_valid_quality and not self.last_quality["valid"]:
+            return []
         infer_conf = min(self.conf, self.unknown_conf)
         dets: list[tuple[int, Detection]] = []
         if self.detector_mode == "coco":
-            r = self.model.track(frame, persist=True, conf=self.conf,
+            r = self.model.track(frame, persist=True, conf=min(self.conf, self.person_conf),
+                                 imgsz=self.imgsz,
                                  device=self.device, verbose=False,
                                  tracker="bytetrack.yaml")[0]
             if r.boxes is not None and r.boxes.id is not None:
@@ -146,6 +186,9 @@ class YoloByteTrackDetector:
                                                    r.boxes.conf, r.boxes.cls):
                     name = normalize_label(str(self.model.names[int(cls_i)]))
                     if self.class_whitelist is not None and name not in self.class_whitelist:
+                        continue
+                    threshold = self.person_conf if name == "person" else self.conf
+                    if float(conf_v) < threshold:
                         continue
                     cx, cy, w, h = [float(v) for v in box]
                     stab_cls, stab_conf = self.stabilizer.update(int(tid), name, float(conf_v))
@@ -164,6 +207,7 @@ class YoloByteTrackDetector:
             )
             primary = self.model or self.specialized_model
             tr_res = primary.track(frame, persist=True, conf=infer_conf,
+                                   imgsz=self.imgsz,
                                    device=self.device, verbose=False,
                                    tracker="bytetrack.yaml")[0]
             tr_boxes = []
@@ -173,6 +217,9 @@ class YoloByteTrackDetector:
                     tr_boxes.append((int(tid), (int(cx - w / 2), int(cy - h / 2), int(w), int(h))))
             next_fallback_tid = (max((t for t, _ in tr_boxes), default=0) + 1)
             for item in fused:
+                threshold = self.person_conf if item["cls"] == "person" else self.conf
+                if float(item["conf"]) < threshold:
+                    continue
                 if (self.class_whitelist is not None
                         and item["cls"] != "unknown"
                         and item["cls"] not in self.class_whitelist):

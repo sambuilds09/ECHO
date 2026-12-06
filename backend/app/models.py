@@ -280,6 +280,7 @@ class VideoRecording(Base):
     processed_frames = Column(Integer, nullable=False, default=0)
     total_frames = Column(Integer, nullable=False, default=0)
     processing_error = Column(Text, nullable=True)
+    analysis_summary = Column(JSON, default=dict)
     source = Column(String, nullable=False, default="camera_recording")
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -19,6 +19,19 @@ from everyday_detector import (
 )
 
 
+def test_dark_frame_quality_gate_skips_inference(monkeypatch):
+    try:
+        import numpy as np
+        from detector import YoloByteTrackDetector
+    except ImportError:
+        return
+    monkeypatch.setenv("YOLO_REQUIRE_VALID_QUALITY", "true")
+    det = YoloByteTrackDetector(source=None, device="cpu")
+    dark = np.zeros((480, 640, 3), dtype=np.uint8)
+    assert det.track_frame(dark) == []
+    assert det.last_quality["valid"] is False
+
+
 def test_coco_whitelist_allows_all_80_classes_by_default():
     assert len(COCO_80_CLASSES) == 80
     assert CLASS_WHITELIST is None  # default: no 15-class silent truncation
@@ -97,7 +110,7 @@ def test_hybrid_rolls_back_to_coco_when_specialized_missing(tmp_path):
     det.camera.release()
 
 
-def test_real_yolo_detector_exposes_and_passes_all_80_coco_classes(tmp_path):
+def test_real_yolo_detector_exposes_and_passes_all_80_coco_classes(tmp_path, monkeypatch):
     """Verify YoloByteTrackDetector with YOLO_CLASSES=all exposes all 80 yolov8n.pt
     classes and passes every single one through its tracking/stabilization loop."""
     try:
@@ -114,6 +127,7 @@ def test_real_yolo_detector_exposes_and_passes_all_80_coco_classes(tmp_path):
         vw.write(np.zeros((120, 160, 3), dtype=np.uint8))
     vw.release()
 
+    monkeypatch.setenv("YOLO_REQUIRE_VALID_QUALITY", "false")
     det = YoloByteTrackDetector(
         source=str(vid),
         model_path=str(Path(__file__).resolve().parent.parent.parent / "yolov8n.pt"),

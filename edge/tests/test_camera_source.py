@@ -68,6 +68,8 @@ def test_integer_string_source_parsed():
 def test_detector_env_configuration(monkeypatch, test_video):
     """MODEL-mode config comes from env without code changes (Phase 13)."""
     monkeypatch.setenv("YOLO_CONFIDENCE", "0.5")
+    monkeypatch.setenv("YOLO_PERSON_CONFIDENCE", "0.45")
+    monkeypatch.setenv("YOLO_IMGSZ", "960")
     monkeypatch.setenv("PROCESS_FPS", "2")
     monkeypatch.setenv("COMPUTE_DEVICE", "cpu")
     try:
@@ -76,6 +78,8 @@ def test_detector_env_configuration(monkeypatch, test_video):
     except ImportError:
         pytest.skip("ultralytics not installed")
     assert det.conf == 0.5
+    assert det.person_conf == 0.45
+    assert det.imgsz == 960
     assert det.process_fps == 2
     assert det.device == "cpu"
     det.camera.release()

@@ -320,6 +320,25 @@ export default function PersonMemoryPage({ onDataChanged }) {
     return { path: pts, active: bestDiff <= 2.5 ? closest : null }
   }, [timeline, playOffset, selectedRec?.start_ts])
 
+  const overlayDetections = useMemo(() => {
+    const observations = selectedRec?.observations || []
+    if (!observations.length) return []
+    let closest = observations[0]
+    let bestDiff = Math.abs((closest.video_offset_s ?? 0) - playOffset)
+    for (const observation of observations) {
+      const offset = observation.video_offset_s ?? 0
+      const diff = Math.abs(offset - playOffset)
+      if (diff < bestDiff) {
+        bestDiff = diff
+        closest = observation
+      }
+    }
+    if (bestDiff > 1.0) return []
+    return (closest.objects || []).filter((object) =>
+      Array.isArray(object.bbox) && object.bbox.length >= 4
+    )
+  }, [selectedRec?.observations, playOffset])
+
   const frameUrl = selectedRec
     ? `/api/recordings/${encodeURIComponent(selectedRec.recording_id)}/frame?t=${playOffset.toFixed(2)}`
     : null
@@ -476,6 +495,19 @@ export default function PersonMemoryPage({ onDataChanged }) {
                         Error: {v.processing_error}
                       </div>
                     )}
+                    {v.analysis_summary && v.analysis_summary.extraction_status && (
+                      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        Analysis: {v.analysis_summary.total_frames_processed || 0} frames ·{' '}
+                        {v.analysis_summary.total_detections || 0} detections ·{' '}
+                        {v.analysis_summary.person_tracks || 0} person tracks ·{' '}
+                        {v.analysis_summary.object_tracks || 0} object tracks ·{' '}
+                        {v.analysis_summary.observation_count || 0} observations ·{' '}
+                        {v.analysis_summary.evidence_count || 0} evidence frames
+                        {v.analysis_summary.extraction_status === 'NO_USEFUL_DETECTIONS'
+                          ? ' · No usable detections found'
+                          : ''}
+                      </div>
+                    )}
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} onClick={(e) => e.stopPropagation()}>
                     {activeProc ? (
@@ -572,6 +604,31 @@ export default function PersonMemoryPage({ onDataChanged }) {
                     viewBox={`0 0 ${selectedRec.width || 640} ${selectedRec.height || 360}`}
                     style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }}
                   >
+                    {overlayDetections.map((object, index) => (
+                      <g key={`${object.object_class || 'object'}-${index}`}>
+                        <rect
+                          x={object.bbox[0]}
+                          y={object.bbox[1]}
+                          width={object.bbox[2]}
+                          height={object.bbox[3]}
+                          fill="rgba(80,160,255,0.06)"
+                          stroke="#50a2ff"
+                          strokeWidth="2"
+                        />
+                        <text
+                          x={object.bbox[0]}
+                          y={Math.max(12, object.bbox[1] - 4)}
+                          fill="#ffffff"
+                          stroke="#111827"
+                          strokeWidth="3"
+                          paintOrder="stroke"
+                          fontSize="14"
+                        >
+                          {(object.label || object.object_class || 'object')}
+                          {object.confidence != null ? ` ${Number(object.confidence).toFixed(2)}` : ''}
+                        </text>
+                      </g>
+                    ))}
                     <polyline
                       fill="none"
                       stroke="#50f08c"
