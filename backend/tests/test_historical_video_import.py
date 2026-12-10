@@ -26,7 +26,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from common import Detection
-from app.config import RECORDINGS_DIR
+from app.config import RECORDINGS_DIR, SNAPSHOT_DIR
 from app.db import SessionLocal, engine
 from app.main import app
 from app.migrations import run_migrations
@@ -53,9 +53,10 @@ def _make_mp4_bytes(n_frames: int = 8, fps: float = 4.0, w: int = 320, h: int = 
 
 class _StubYoloDetector:
     """Drop-in stand-in matching YoloByteTrackDetector.track_frame() interface."""
-    def __init__(self, include_bottle: bool = True):
+    def __init__(self, include_bottle: bool = True, include_second_person: bool = False):
         self.idx = 0
         self.include_bottle = include_bottle
+        self.include_second_person = include_second_person
 
     def track_frame(self, frame):
         i = self.idx
@@ -64,6 +65,8 @@ class _StubYoloDetector:
             (10, Detection(cls="person", conf=0.91, bbox=(30 + i * 15, 40, 50, 120))),
             (20, Detection(cls="backpack", conf=0.86, bbox=(90 + i * 5, 100, 36, 44))),
         ]
+        if self.include_second_person:
+            out.append((11, Detection(cls="person", conf=0.88, bbox=(180, 35, 44, 110))))
         if self.include_bottle:
             out.append((30, Detection(cls="bottle", conf=0.83, bbox=(210, 130, 20, 42))))
         return out
@@ -161,7 +164,8 @@ def test_imported_video_processing_isolation_search_playback_and_delete():
     db = SessionLocal()
     try:
         done_a = video_import_service.start_processing(
-            db, rid_a, process_fps=4.0, sync=True, detector=_StubYoloDetector(include_bottle=True),
+            db, rid_a, process_fps=4.0, sync=True,
+            detector=_StubYoloDetector(include_bottle=True, include_second_person=True),
         )
         assert done_a["processing_status"] == "completed"
         assert done_a["processing_progress"] == 100.0
@@ -183,11 +187,50 @@ def test_imported_video_processing_isolation_search_playback_and_delete():
     det_a = client.get(f"/api/videos/import/{rid_a}").json()
     det_b = client.get(f"/api/videos/import/{rid_b}").json()
     assert len(det_a["observations"]) >= 4
+    assert det_a["observations_total"] == len(det_a["observations"])
+    assert det_a["observations_has_more"] is False
     assert all(o["ts"] >= orig_capture_ts for o in det_a["observations"])
-    assert det_a["people"][0]["person_label"] == "Person #1"
-    assert det_b["people"][0]["person_label"] == "Person #1"
+    first_obs = det_a["observations"][0]
+    assert first_obs["video_offset_s"] == pytest.approx(0.0, abs=0.01)
+    assert Path(SNAPSHOT_DIR / first_obs["snapshot_path"]).is_file()
+    first_classes = [o["object_class"] for o in first_obs["objects"]]
+    assert first_classes.count("person") == 2
+    assert {"backpack", "bottle"}.issubset(set(first_classes))
+    assert len(det_a["people"]) >= 2
+    assert {p["person_label"] for p in det_a["people"]} >= {"Person #1", "Person #2"}
     assert det_a["people"][0]["person_uid"] != det_b["people"][0]["person_uid"]
     assert det_a["people"][0]["session_id"] != det_b["people"][0]["session_id"]
+
+    person_a = next(p for p in det_a["people"] if p["person_label"] == "Person #1")
+    person_b = next(p for p in det_b["people"] if p["person_label"] == "Person #1")
+    evidence_a = client.get(
+        f"/api/person-tracking/people/{person_a['person_uid']}/evidence",
+        params={"limit": 2, "offset": 0},
+    )
+    assert evidence_a.status_code == 200
+    evidence_a_body = evidence_a.json()
+    assert evidence_a_body["recording_id"] == rid_a
+    assert evidence_a_body["person_uid"] == person_a["person_uid"]
+    assert evidence_a_body["has_more"] is True
+    assert evidence_a_body["next_offset"] == 2
+    assert evidence_a_body["evidence_frames"]
+    assert all(
+        frame["recording_id"] == rid_a
+        and all(obj["label"] == "Person #1" for obj in frame["objects"])
+        for frame in evidence_a_body["evidence_frames"]
+    )
+    evidence_b = client.get(
+        f"/api/person-tracking/people/{person_b['person_uid']}/evidence"
+    ).json()
+    assert evidence_b["recording_id"] == rid_b
+    assert all(
+        frame["recording_id"] == rid_b
+        and all(obj["label"] == "Person #1" for obj in frame["objects"])
+        for frame in evidence_b["evidence_frames"]
+    )
+    assert client.get(
+        "/api/person-tracking/people/not-a-track/evidence"
+    ).status_code == 404
 
     # Conservative interaction check: backpack near Person #1 stays UNVERIFIED
     assert det_a["interactions"][0]["verification_status"] == "UNVERIFIED"
@@ -197,13 +240,28 @@ def test_imported_video_processing_isolation_search_playback_and_delete():
     fr = client.get(f"/api/recordings/{rid_a}/frame?t=0.5")
     assert fr.status_code == 200
     assert fr.headers["content-type"] == "image/jpeg"
+    assert float(fr.headers["X-Frame-Offset"]) == pytest.approx(0.5, abs=0.01)
     vr = client.get(f"/api/recordings/{rid_a}/video")
     assert vr.status_code == 200 and len(vr.content) > 200
+    ranged_video = client.get(
+        f"/api/recordings/{rid_a}/video",
+        headers={"Range": "bytes=0-31"},
+    )
+    assert ranged_video.status_code == 206
+    assert len(ranged_video.content) == 32
+
+    observation_page = client.get(
+        f"/api/videos/import/{rid_a}/observations",
+        params={"from_offset_s": 0, "to_offset_s": 1, "limit": 2},
+    ).json()
+    assert observation_page["total"] == 5
+    assert observation_page["has_more"] is True
+    assert len(observation_page["observations"]) == 2
 
     # Scoped historical search queries on Video A
     for q, must_contain in [
         ("What objects appeared in this video?", "backpack"),
-        ("How many people were visible?", "1 tracked person"),
+        ("How many people were visible?", "2 tracked person"),
         ("When did Person #1 enter the camera view?", "entered"),
         ("Where was the backpack last observed?", "backpack"),
         ("Show the movement timeline.", "timeline"),
@@ -225,6 +283,14 @@ def test_imported_video_processing_isolation_search_playback_and_delete():
     assert miss_b["grounded_on"] == []
     assert "no matching" in miss_b["answer"].lower() or "no memory" in miss_b["answer"].lower()
 
+    page_b = client.get(
+        f"/api/videos/import/{rid_b}/observations",
+        params={"limit": 200},
+    ).json()
+    assert page_b["recording_id"] == rid_b
+    assert page_b["observations"]
+    assert all(o["recording_id"] == rid_b for o in page_b["observations"])
+
     # Delete Video A -> file, observations, person tracks removed; Video B & live camera preserved
     file_a = RECORDINGS_DIR / rec_a["file_path"]
     assert file_a.is_file()
@@ -235,6 +301,98 @@ def test_imported_video_processing_isolation_search_playback_and_delete():
     assert client.get(f"/api/videos/import/{rid_a}").status_code == 404
     assert client.get(f"/api/videos/import/{rid_b}").status_code == 200
     assert any(c["camera_id"] == "live_cam_01" for c in client.get("/api/cameras").json())
+
+
+def test_long_imported_video_observations_are_paginated_without_truncation():
+    mp4_bytes = _make_mp4_bytes(n_frames=240, fps=10.0, w=320, h=240)
+    upload = client.post(
+        "/api/videos/import/upload",
+        files={"file": ("long_clip.mp4", mp4_bytes, "video/mp4")},
+        data={"camera_name": "Long Archive", "auto_process": "false"},
+        headers=KEY,
+    )
+    assert upload.status_code == 201, upload.text
+    recording_id = upload.json()["recording_id"]
+
+    db = SessionLocal()
+    try:
+        rec = db.get(VideoRecording, recording_id)
+        observations = []
+        for i in range(215):
+            offset_s = round(i * 0.1, 4)
+            observations.append(Observation(
+                observation_id=f"OBS_LONG_{i:04d}",
+                camera_id=rec.camera_id,
+                session_id=rec.session_id,
+                recording_id=recording_id,
+                video_offset_s=offset_s,
+                ts=round(float(rec.start_ts) + offset_s, 4),
+                source="imported_video",
+                frame_w=rec.width,
+                frame_h=rec.height,
+                objects_json=[{
+                    "object_class": "person",
+                    "label": "Person #1",
+                    "bbox": [20 + i % 100, 30, 40, 100],
+                    "confidence": 0.9,
+                }],
+            ))
+        db.add_all(observations)
+        rec.processing_status = "completed"
+        rec.processed_frames = len(observations)
+        rec.frame_timestamps_json = [
+            round(float(rec.start_ts) + i * 0.1, 4) for i in range(len(observations))
+        ]
+        db.commit()
+    finally:
+        db.close()
+
+    first_detail = client.get(f"/api/videos/import/{recording_id}").json()
+    assert first_detail["width"] == 320
+    assert first_detail["height"] == 240
+    assert first_detail["observations_total"] > 200
+    assert first_detail["observations_has_more"] is True
+    assert len(first_detail["observations"]) == 200
+    assert first_detail["observations_next_offset"] == 200
+
+    compact_detail = client.get(
+        f"/api/videos/import/{recording_id}?include_observations=false"
+    ).json()
+    assert compact_detail["observations"] == []
+    assert compact_detail["observations_total"] == first_detail["observations_total"]
+    assert compact_detail["observations_has_more"] is True
+    assert compact_detail["observations_next_offset"] == 0
+
+    collected = []
+    offset = 0
+    while True:
+        page = client.get(
+            f"/api/videos/import/{recording_id}/observations",
+            params={"limit": 50, "offset": offset},
+        )
+        assert page.status_code == 200, page.text
+        body = page.json()
+        assert body["recording_id"] == recording_id
+        assert body["total"] == first_detail["observations_total"]
+        collected.extend(body["observations"])
+        if not body["has_more"]:
+            break
+        offset = body["next_offset"]
+
+    assert len(collected) == first_detail["observations_total"]
+    assert len({obs["observation_id"] for obs in collected}) == len(collected)
+    offsets = [obs["video_offset_s"] for obs in collected]
+    assert offsets == sorted(offsets)
+    assert offsets[0] == pytest.approx(0.0, abs=0.01)
+    assert offsets[-1] > 20.0
+
+    window = client.get(
+        f"/api/videos/import/{recording_id}/observations",
+        params={"from_offset_s": 10, "to_offset_s": 11},
+    ).json()
+    assert window["total"] > 0
+    assert all(10 <= obs["video_offset_s"] <= 11 for obs in window["observations"])
+
 
 
 def test_cancellation_and_server_restart_recovery():

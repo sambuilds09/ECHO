@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, field
+from activity_classifier import TemporalActivityClassifier
 
 
 def _bbox_centroid(bbox: tuple[int, int, int, int]) -> tuple[float, float]:
@@ -68,6 +69,9 @@ class TrackedPerson:
     vy: float = 0.0
     torso_rgb: tuple[float, float, float] | None = None
     trajectory: deque = field(default_factory=lambda: deque(maxlen=600))
+    activity: str = "unknown"
+    activity_confidence: float = 0.0
+    activity_model_version: str = "echo-temporal-box-v1"
 
     @property
     def label(self) -> str:
@@ -92,6 +96,7 @@ class PersonSessionTracker:
         self._next_num = 1
         self._raw_to_num: dict[int, int] = {}
         self.people: dict[int, TrackedPerson] = {}
+        self.activity_classifier = TemporalActivityClassifier()
 
     def _score_reassociation(
         self,
@@ -250,9 +255,17 @@ class PersonSessionTracker:
             dt = ts - p.last_seen_ts
             if dt <= self.occlusion_grace_s:
                 p.status = "OCCLUDED"
+                held = self.activity_classifier.hold(p.person_num)
+                p.activity = held["activity"]
+                p.activity_confidence = held["confidence"]
+                p.activity_model_version = held["model_version"]
             else:
                 p.status = "LEFT"
                 self._raw_to_num.pop(p.raw_track_id, None)
+                held = self.activity_classifier.hold(p.person_num)
+                p.activity = held["activity"]
+                p.activity_confidence = held["confidence"]
+                p.activity_model_version = held["model_version"]
                 if p.entered_emitted:
                     lifecycle_events.append(self._make_event("person_left", p, p.last_seen_ts))
 
@@ -314,8 +327,13 @@ class PersonSessionTracker:
                 p.torso_rgb = tuple(0.8 * a + 0.2 * b for a, b in zip(p.torso_rgb, trgb))
         p.trajectory.append((ts, cx, cy, list(bbox), round(float(det.conf), 4)))
 
-    @staticmethod
-    def _person_item(p: TrackedPerson, reassociated: bool = False) -> dict:
+    def _person_item(self, p: TrackedPerson, reassociated: bool = False) -> dict:
+        activity = self.activity_classifier.update(
+            p.person_num, p.last_seen_ts, p.last_bbox, p.last_conf,
+        )
+        p.activity = activity["activity"]
+        p.activity_confidence = activity["confidence"]
+        p.activity_model_version = activity["model_version"]
         return {
             "person_label": p.label,
             "person_num": p.person_num,
@@ -325,6 +343,9 @@ class PersonSessionTracker:
             "confidence": round(p.last_conf, 4),
             "hit_count": p.hit_count,
             "reassociated": reassociated,
+            "activity": p.activity,
+            "activity_confidence": p.activity_confidence,
+            "activity_model_version": p.activity_model_version,
         }
 
     @staticmethod

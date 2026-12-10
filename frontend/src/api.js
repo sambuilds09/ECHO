@@ -135,14 +135,47 @@ export const api = {
   },
   personTimeline: (personUid) =>
     fetch(`/api/person-tracking/people/${encodeURIComponent(personUid)}`).then(J),
+  personEvidence: (personUid, params = {}) => {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+    return fetch(`/api/person-tracking/people/${encodeURIComponent(personUid)}/evidence?${new URLSearchParams(clean)}`).then(J)
+  },
   personInteractions: (params = {}) => {
     const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
     return fetch('/api/person-tracking/interactions?' + new URLSearchParams(clean)).then(J)
   },
+  personActivities: (params = {}) => {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+    return fetch('/api/person-tracking/activities?' + new URLSearchParams(clean)).then(J)
+  },
+  appearanceSearchUpload: (file, params = {}) =>
+    new Promise((resolve, reject) => {
+      const form = new FormData()
+      form.append('file', file)
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== '' && value != null) form.append(key, String(value))
+      })
+      fetch('/api/appearance/search/upload', {
+        method: 'POST',
+        body: form,
+        headers: { 'X-Echo-Key': getEchoKey() },
+      }).then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.detail || data.error || 'Appearance search failed')
+        resolve(data)
+      }).catch(reject)
+    }),
+  appearanceSearchPerson: (body) =>
+    jsonPost('/api/appearance/search/person', body),
 
   // Historical Video Import & Intelligence
   importedVideos: () => fetch('/api/videos/import').then(J),
-  importedVideoDetail: (id) => fetch(`/api/videos/import/${encodeURIComponent(id)}`).then(J),
+  importedVideoDetail: (id, includeObservations = true) => fetch(
+    `/api/videos/import/${encodeURIComponent(id)}?include_observations=${includeObservations}`
+  ).then(J),
+  importedVideoObservations: (id, params = {}) => {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+    return fetch(`/api/videos/import/${encodeURIComponent(id)}/observations?${new URLSearchParams(clean)}`).then(J)
+  },
   uploadHistoricalVideo: (formData, onProgress = null) => new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/api/videos/import/upload')
