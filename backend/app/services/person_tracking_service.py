@@ -19,7 +19,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import (
+    ActivityEvent,
     Camera,
+    Observation,
     PersonObjectInteraction,
     PersonSessionTrack,
     PersonTrackPoint,
@@ -122,6 +124,27 @@ def interaction_dict(inter: PersonObjectInteraction) -> dict:
         "max_iou": round(float(inter.max_iou or 0.0), 3),
         "confidence": round(float(inter.confidence or 0.0), 3),
         "video_offset_s": inter.video_offset_s,
+    }
+
+
+def activity_event_dict(event: ActivityEvent) -> dict:
+    return {
+        "activity_event_id": event.activity_event_id,
+        "person_uid": event.person_uid,
+        "person_label": event.person_label,
+        "camera_id": event.camera_id,
+        "session_id": event.session_id,
+        "recording_id": event.recording_id,
+        "activity": event.activity,
+        "status": event.status,
+        "ts_start": event.ts_start,
+        "ts_end": event.ts_end,
+        "confidence": round(float(event.confidence or 0.0), 3),
+        "model_version": event.model_version,
+        "bbox": event.bbox,
+        "video_offset_s": event.video_offset_s,
+        "evidence_frame_url": event.evidence_frame_url,
+        "evidence_frame_path": event.evidence_frame_path,
     }
 
 
@@ -237,6 +260,95 @@ def _update_interactions(
                 db.flush()
                 updated.append(interaction_dict(inter))
     return updated
+
+
+def _nearest_activity_evidence(
+    db: Session,
+    recording_id: str | None,
+    session_id: str,
+    ts: float,
+    video_offset_s: float | None,
+) -> tuple[str | None, str | None]:
+    evidence_url = None
+    evidence_path = None
+    if recording_id and video_offset_s is not None:
+        evidence_url = f"/api/recordings/{recording_id}/frame?t={video_offset_s:.3f}"
+
+    if recording_id:
+        rows = list(db.execute(
+            select(Observation)
+            .where(
+                Observation.recording_id == recording_id,
+                Observation.session_id == session_id,
+            )
+            .order_by(Observation.ts.asc())
+        ).scalars())
+        if rows:
+            nearest = min(rows, key=lambda row: abs(float(row.ts) - ts))
+            if nearest.snapshot_path:
+                evidence_path = nearest.snapshot_path
+    return evidence_url, evidence_path
+
+
+def _update_activity_events(
+    db: Session,
+    tr: PersonSessionTrack,
+    item: dict,
+    ts: float,
+    video_offset_s: float | None,
+    bbox: list[float],
+) -> None:
+    activity = str(item.get("activity") or "unknown").strip().lower()
+    if activity not in ("standing", "walking", "running", "sitting", "bending", "unknown"):
+        activity = "unknown"
+    confidence = max(0.0, min(1.0, float(item.get("activity_confidence") or 0.0)))
+    model_version = str(item.get("activity_model_version") or "echo-temporal-box-v1")
+
+    active = db.execute(
+        select(ActivityEvent)
+        .where(
+            ActivityEvent.person_uid == tr.person_uid,
+            ActivityEvent.status == "ACTIVE",
+        )
+        .order_by(ActivityEvent.ts_start.desc())
+        .limit(1)
+    ).scalars().first()
+
+    evidence_url, evidence_path = _nearest_activity_evidence(
+        db, tr.recording_id, tr.session_id, ts, video_offset_s,
+    )
+
+    if active is not None and active.activity == activity:
+        active.ts_end = ts
+        active.confidence = max(float(active.confidence or 0.0), confidence)
+        active.bbox = bbox
+        active.video_offset_s = video_offset_s
+        active.evidence_frame_url = evidence_url or active.evidence_frame_url
+        active.evidence_frame_path = evidence_path or active.evidence_frame_path
+        return
+
+    if active is not None:
+        active.status = "ENDED"
+        active.ts_end = ts
+
+    db.add(ActivityEvent(
+        activity_event_id=f"ACT_{uuid.uuid4().hex[:12].upper()}",
+        person_uid=tr.person_uid,
+        person_label=tr.person_label,
+        camera_id=tr.camera_id,
+        session_id=tr.session_id,
+        recording_id=tr.recording_id,
+        activity=activity,
+        status="ACTIVE",
+        ts_start=ts,
+        ts_end=ts,
+        confidence=confidence,
+        model_version=model_version,
+        bbox=bbox,
+        video_offset_s=video_offset_s,
+        evidence_frame_url=evidence_url,
+        evidence_frame_path=evidence_path,
+    ))
 
 
 def ingest_person_frame(db: Session, payload: dict) -> dict:
@@ -363,6 +475,7 @@ def ingest_person_frame(db: Session, payload: dict) -> dict:
             zone=zone,
             reassociated=reassoc,
         ))
+        _update_activity_events(db, tr, item, ts, video_offset_s, bbox)
         active_people_rows.append((tr, bbox, conf))
 
     # Apply explicit lifecycle events (entry/exit)
@@ -384,6 +497,15 @@ def ingest_person_frame(db: Session, payload: dict) -> dict:
             tr.exit_ts = ev_ts
             tr.last_seen_ts = max(float(tr.last_seen_ts), ev_ts)
             tr.visible_duration_s = max(0.0, float(tr.last_seen_ts) - float(tr.first_seen_ts))
+            active_events = list(db.execute(
+                select(ActivityEvent).where(
+                    ActivityEvent.person_uid == tr.person_uid,
+                    ActivityEvent.status == "ACTIVE",
+                )
+            ).scalars())
+            for activity_event in active_events:
+                activity_event.status = "ENDED"
+                activity_event.ts_end = ev_ts
 
     interactions = _update_interactions(
         db, camera_id, ts, video_offset_s, rec_id,
@@ -434,6 +556,11 @@ def get_person_timeline(db: Session, person_uid: str) -> dict | None:
         .where(PersonObjectInteraction.person_uid == person_uid)
         .order_by(PersonObjectInteraction.first_ts.asc())
     ).scalars())
+    activities = list(db.execute(
+        select(ActivityEvent)
+        .where(ActivityEvent.person_uid == person_uid)
+        .order_by(ActivityEvent.ts_start.asc())
+    ).scalars())
 
     rec = db.get(VideoRecording, tr.recording_id) if tr.recording_id else None
     timeline_events: list[dict] = []
@@ -462,6 +589,22 @@ def get_person_timeline(db: Session, person_uid: str) -> dict | None:
                 "summary": f"{tr.person_label} moved into zone '{pt.zone}' at {_fmt_ts(pt.ts)}.",
             })
             prev_zone = pt.zone
+    for activity in activities:
+        timeline_events.append({
+            "kind": "activity",
+            "activity": activity.activity,
+            "ts": activity.ts_start,
+            "ts_end": activity.ts_end,
+            "video_offset_s": activity.video_offset_s,
+            "confidence": round(float(activity.confidence or 0.0), 3),
+            "model_version": activity.model_version,
+            "evidence_frame_url": activity.evidence_frame_url,
+            "summary": (
+                f"{tr.person_label} activity inferred as {activity.activity.upper()} "
+                f"from {_fmt_ts(activity.ts_start)} to {_fmt_ts(activity.ts_end)} "
+                f"(confidence {float(activity.confidence or 0.0):.2f})."
+            ),
+        })
     if tr.exit_ts is not None:
         timeline_events.append({
             "kind": "person_left",
@@ -469,6 +612,8 @@ def get_person_timeline(db: Session, person_uid: str) -> dict | None:
             "video_offset_s": round(max(0.0, tr.exit_ts - rec.start_ts), 3) if rec else None,
             "summary": f"{tr.person_label} left view on {tr.camera_id} at {_fmt_ts(tr.exit_ts)}.",
         })
+
+    timeline_events.sort(key=lambda event: float(event.get("ts") or 0.0))
 
     return {
         "person": person_track_dict(tr),

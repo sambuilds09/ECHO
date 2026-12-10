@@ -346,6 +346,36 @@ class PersonTrackPoint(Base):
     __table_args__ = (Index("idx_ptp_person_ts", "person_uid", "ts"),)
 
 
+class ActivityEvent(Base):
+    """Persisted conservative human-activity state for an existing anonymous track."""
+    __tablename__ = "activity_events"
+    activity_event_id = Column(String, primary_key=True)
+    person_uid = Column(String, ForeignKey("person_session_tracks.person_uid"), nullable=False)
+    person_label = Column(String, nullable=False)
+    camera_id = Column(String, nullable=False)
+    session_id = Column(String, nullable=False)
+    recording_id = Column(String, nullable=True)
+    activity = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="ACTIVE")  # ACTIVE | ENDED
+    ts_start = Column(Float, nullable=False)
+    ts_end = Column(Float, nullable=False)
+    confidence = Column(Float, nullable=False, default=0.0)
+    model_version = Column(String, nullable=False)
+    bbox = Column(JSON)
+    video_offset_s = Column(Float, nullable=True)
+    evidence_frame_url = Column(Text, nullable=True)
+    evidence_frame_path = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    person_track = relationship("PersonSessionTrack")
+
+    __table_args__ = (
+        Index("idx_activity_person_ts", "person_uid", "ts_start"),
+        Index("idx_activity_recording_ts", "recording_id", "ts_start"),
+        Index("idx_activity_camera_activity", "camera_id", "activity"),
+    )
+
+
 class PersonObjectInteraction(Base):
     """Conservative visual+temporal person-object association.
     Never claims carrying/picking-up from proximity alone; uncertain cases

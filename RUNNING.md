@@ -1,6 +1,24 @@
 # Running ECHO
 
-## Quick start (any machine, no hardware needed)
+## Windows PowerShell (verified CPU virtual environment)
+
+From `D:\ECHO`, start the backend and edge agent in separate terminals:
+
+```powershell
+.\run_echo.ps1 backend
+.\run_echo.ps1 edge --sim
+```
+
+For live camera or video processing, replace `--sim` with normal edge-agent
+arguments, such as `--camera 0 --camera-id cam_01`. This launcher pins both
+processes to `backend\.venv\Scripts\python.exe`; historical video processing
+runs in the backend process and uses the same interpreter.
+
+## Quick start (Linux / macOS)
+
+On Windows, use the pinned PowerShell commands above. Do not start the backend
+with generic `python` or `python3` commands; those may select the global Python
+installation instead of ECHO's CPU virtual environment.
 
 ```bash
 # 1. backend deps

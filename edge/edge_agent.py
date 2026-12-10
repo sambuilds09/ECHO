@@ -73,6 +73,13 @@ def run_camera(camera_id: str, detector, uplink: Uplink, cfg: dict,
             dets, ts, frame=frame, frame_w=frame.width, frame_h=frame.height,
         )
         person_map = {p["raw_track_id"]: p["person_label"] for p in p_payload["people"]}
+        activity_map = {
+            p["raw_track_id"]: {
+                "activity": p.get("activity", "unknown"),
+                "confidence": p.get("activity_confidence", 0.0),
+            }
+            for p in p_payload["people"]
+        }
         if p_payload["people"] or p_payload["events"]:
             uplink.send_person_frame(p_payload)
         last_frame = (ts, frame)
@@ -85,13 +92,17 @@ def run_camera(camera_id: str, detector, uplink: Uplink, cfg: dict,
             jpeg = live_view.annotate(frame, dets,
                                       fps=cam_status.get("measured_fps"),
                                       status=cam_status.get("status", "simulated"),
-                                      mode=mode, person_map=person_map)
+                                      mode=mode, person_map=person_map,
+                                      activity_map=activity_map)
             raw_jpeg = None
             if active_recording_id:
                 buf = io.BytesIO()
                 frame.save(buf, format="JPEG", quality=80)
                 raw_jpeg = buf.getvalue()
-            meta = live_view.detections_meta(dets, cam_status, mode, person_map=person_map)
+            meta = live_view.detections_meta(
+                dets, cam_status, mode, person_map=person_map,
+                activity_map=activity_map,
+            )
             meta["frame_quality"] = getattr(detector, "last_quality", None)
             meta["people"] = p_payload["people"]
             resp = uplink.send_snapshot(camera_id, jpeg, ts, meta=meta, raw_jpeg=raw_jpeg)
@@ -106,6 +117,7 @@ def run_camera(camera_id: str, detector, uplink: Uplink, cfg: dict,
                                       dets, cam_status, mode,
                                       person_map=person_map,
                                       frame_quality=getattr(detector, "last_quality", None),
+                                      activity_map=activity_map,
                                   ))
 
     # end of stream: flush remaining person exits & stop recording if started

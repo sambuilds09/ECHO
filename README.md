@@ -30,14 +30,14 @@ cd ECHO
 
 **Windows (PowerShell):**
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+py -3.12 -m venv backend\.venv
+.\backend\.venv\Scripts\Activate.ps1
 ```
 
 **Windows (CMD):**
 ```bat
-python -m venv .venv
-.venv\Scripts\activate.bat
+py -3.12 -m venv backend\.venv
+backend\.venv\Scripts\activate.bat
 ```
 
 **Linux / macOS:**
@@ -85,7 +85,33 @@ cp .env.example .env
 
 ## 4. Running ECHO
 
-Open two terminals from the `ECHO` project root (with your virtual environment activated in both).
+### Windows (PowerShell)
+
+Open two terminals at the `ECHO` project root:
+
+```powershell
+.\run_echo.ps1 backend
+```
+
+In the second terminal:
+
+```powershell
+.\run_echo.ps1 edge --sim
+```
+
+For a real camera or video source, pass edge-agent options instead of `--sim`:
+
+```powershell
+.\run_echo.ps1 edge --camera 0 --camera-id cam_01 --camera-name "Desk Camera"
+```
+
+The launcher pins both processes to `backend\.venv\Scripts\python.exe`.
+Historical video processing runs in the backend process and uses the same
+interpreter.
+
+### Linux / macOS
+
+Activate the virtual environment before starting the processes.
 
 ### Terminal 1 — Start the Backend API + Dashboard
 

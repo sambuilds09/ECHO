@@ -24,7 +24,25 @@ export default function SearchPage() {
   const [sel, setSel] = useState(0)
   const [busy, setBusy] = useState(false)
   const [listening, setListening] = useState(false)
+  const [appearanceFile, setAppearanceFile] = useState(null)
+  const [appearanceBusy, setAppearanceBusy] = useState(false)
+  const [appearanceResult, setAppearanceResult] = useState(null)
+  const [appearanceError, setAppearanceError] = useState(null)
   const recRef = useRef(null)
+
+  const runAppearanceSearch = async () => {
+    if (!appearanceFile) return
+    setAppearanceBusy(true)
+    setAppearanceError(null)
+    try {
+      setAppearanceResult(await api.appearanceSearchUpload(appearanceFile, { limit: 20, offset: 0 }))
+    } catch (error) {
+      setAppearanceResult(null)
+      setAppearanceError(error.message)
+    } finally {
+      setAppearanceBusy(false)
+    }
+  }
 
   const run = async (query) => {
     const text = query ?? q
@@ -87,6 +105,92 @@ export default function SearchPage() {
       </div>
       <div className="chips">
         {EXAMPLES.map(ex => <span key={ex} className="chip" onClick={() => run(ex)}>{ex}</span>)}
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <h3>Search by person appearance</h3>
+        <p className="muted" style={{ fontSize: 12 }}>
+          Upload a photo to find visually similar clothing/appearance observations. Results are candidates only;
+          no identity, face, or person-reidentification claim is made.
+        </p>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(event) => setAppearanceFile(event.target.files?.[0] || null)}
+          />
+          <button
+            className="btn"
+            type="button"
+            onClick={runAppearanceSearch}
+            disabled={!appearanceFile || appearanceBusy}
+          >
+            {appearanceBusy ? 'Searching…' : 'Search appearance'}
+          </button>
+        </div>
+        {appearanceError && <div className="empty" style={{ marginTop: 10 }}>{appearanceError}</div>}
+        {appearanceResult && (
+          <div style={{ marginTop: 12 }}>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 8 }}>
+              {appearanceResult.total} visual candidate(s). The uploaded reference is not retained.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10 }}>
+              {appearanceResult.candidates.map((candidate) => (
+                <div key={candidate.observation_id} className="tl-row" style={{ display: 'block' }}>
+                  <div style={{ position: 'relative', overflow: 'hidden', borderRadius: 6 }}>
+                    <img
+                      src={candidate.snapshot_url}
+                      alt="Person appearance candidate"
+                      style={{ width: '100%', maxHeight: 180, objectFit: 'contain', display: 'block' }}
+                    />
+                    {candidate.bbox && candidate.bbox.length === 4 && candidate.frame_w && candidate.frame_h && (
+                      <div
+                        title="Detected person bounding box"
+                        style={{
+                          position: 'absolute',
+                          left: `${100 * candidate.bbox[0] / candidate.frame_w}%`,
+                          top: `${100 * candidate.bbox[1] / candidate.frame_h}%`,
+                          width: `${100 * candidate.bbox[2] / candidate.frame_w}%`,
+                          height: `${100 * candidate.bbox[3] / candidate.frame_h}%`,
+                          border: '2px solid var(--accent)',
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    )}
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <strong>{candidate.person_label || 'Person'}</strong>
+                    {candidate.person_track_id && (
+                      <span className="muted"> · {candidate.person_track_id}</span>
+                    )}
+                  </div>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {candidate.camera_name || candidate.camera_id}
+                    {candidate.recording_id && ` · ${candidate.recording_id}`}
+                  </div>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {candidate.video_offset_s != null
+                      ? `+${Number(candidate.video_offset_s).toFixed(1)}s into recording`
+                      : fmtTime(candidate.ts)}
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <span className="badge">Visual similarity {Math.round(candidate.visual_similarity * 100)}%</span>
+                  </div>
+                  {candidate.frame_url && (
+                    <a className="chip" href={candidate.frame_url} style={{ display: 'inline-block', marginTop: 8 }}>
+                      Open recording frame
+                    </a>
+                  )}
+                  {candidate.recording_url && (
+                    <a className="chip" href={candidate.recording_url} style={{ display: 'inline-block', marginTop: 8, marginLeft: 6 }}>
+                      Open video
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {res && (

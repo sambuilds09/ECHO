@@ -16,7 +16,8 @@ DIM = (10, 15, 10)
 
 def annotate(frame: Image.Image, dets, fps: float | None = None,
              status: str = "connected", mode: str = "MODEL",
-             person_map: dict[int, str] | None = None) -> bytes:
+             person_map: dict[int, str] | None = None,
+             activity_map: dict[int, dict] | None = None) -> bytes:
     img = frame.copy()
     if img.width > 960:                      # keep the stream light
         ratio = 960 / img.width
@@ -30,6 +31,9 @@ def annotate(frame: Image.Image, dets, fps: float | None = None,
         d.rectangle([x, y, x + w, y + h], outline=GREEN, width=2)
         if det.cls == "person" and person_map and tid in person_map:
             label = f"{person_map[tid]} {det.conf:.2f}"
+            if activity_map and tid in activity_map:
+                activity = activity_map[tid]
+                label += f" {str(activity.get('activity', 'unknown')).upper()} {activity.get('confidence', 0.0):.2f}"
         else:
             label = f"{det.cls} #{tid} {det.conf:.2f}"
         d.rectangle([x, y - 14, x + 7 * len(label) + 6, y], fill=GREEN)
@@ -44,7 +48,8 @@ def annotate(frame: Image.Image, dets, fps: float | None = None,
 
 def detections_meta(dets, camera_status: dict, mode: str,
                     person_map: dict[int, str] | None = None,
-                    frame_quality: dict | None = None) -> dict:
+                    frame_quality: dict | None = None,
+                    activity_map: dict[int, dict] | None = None) -> dict:
     return {
         "mode": mode,
         "status": camera_status.get("status", "connected"),
@@ -56,6 +61,8 @@ def detections_meta(dets, camera_status: dict, mode: str,
         "last_error": camera_status.get("last_error"),
         "detections": [{"track_id": tid, "class": det.cls,
                         "person_label": person_map.get(tid) if (det.cls == "person" and person_map) else None,
+                        "activity": activity_map.get(tid, {}).get("activity") if (det.cls == "person" and activity_map) else None,
+                        "activity_confidence": activity_map.get(tid, {}).get("confidence") if (det.cls == "person" and activity_map) else None,
                         "confidence": round(det.conf, 2),
                         "bbox": list(det.bbox),
                         "centroid": [round(det.centroid[0], 1), round(det.centroid[1], 1)]}

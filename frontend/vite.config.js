@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:8000',
       '/evidence': 'http://127.0.0.1:8000',
+      '/snapshots': 'http://127.0.0.1:8000',
     },
   },
 })
