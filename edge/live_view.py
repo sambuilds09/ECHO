@@ -43,7 +43,8 @@ def annotate(frame: Image.Image, dets, fps: float | None = None,
 
 
 def detections_meta(dets, camera_status: dict, mode: str,
-                    person_map: dict[int, str] | None = None) -> dict:
+                    person_map: dict[int, str] | None = None,
+                    frame_quality: dict | None = None) -> dict:
     return {
         "mode": mode,
         "status": camera_status.get("status", "connected"),
@@ -60,6 +61,7 @@ def detections_meta(dets, camera_status: dict, mode: str,
                         "centroid": [round(det.centroid[0], 1), round(det.centroid[1], 1)]}
                        for tid, det in dets][:20],
         "object_counts": _counts(dets),
+        "frame_quality": frame_quality,
     }
 
 

@@ -98,6 +98,8 @@ class ParsedQuery:
     mapped_classes: list = field(default_factory=list)
     event_types: list | None = None
     time_range: tuple | None = None       # (unix_start, unix_end)
+    relative_time_range: tuple | None = None  # (video_start_s, video_end_s)
+    relative_time_error: str | None = None
     time_label: str | None = None
     camera_ids: list | None = None
     zones: list | None = None
@@ -208,6 +210,51 @@ def parse(query: str, cameras: list[dict], now: float | None = None,
 
     tr, label = _parse_time(q, now)
     p.time_range, p.time_label = tr, label
+
+    # Relative video ranges are independent of wall-clock time. They are
+    # converted to Observation.video_offset_s only in recording-scoped search.
+    between = re.search(
+        r"\b(?:find\s+)?(?:evidence\s+)?between\s+(\d+(?:\.\d+)?)\s*(?:and|to|-)\s*(\d+(?:\.\d+)?)\s*(?:seconds?|s)\b",
+        q,
+    )
+    before = re.search(
+        r"\b(?:before|up to)\s+(?:the\s+)?(\d+(?:\.\d+)?)\s*(?:seconds?|s)\b",
+        q,
+    )
+    after = re.search(
+        r"\b(?:after|from)\s+(?:the\s+)?(\d+(?:\.\d+)?)\s*(?:seconds?|s)\b",
+        q,
+    )
+    if between:
+        lo, hi = float(between.group(1)), float(between.group(2))
+        if lo < 0 or hi < 0:
+            p.relative_time_error = "Video range values must be non-negative."
+        elif hi < lo:
+            p.relative_time_error = "Invalid video range: end timestamp is before start timestamp."
+        else:
+            p.relative_time_range = (lo, hi)
+            p.time_label = f"between {lo:g} and {hi:g} seconds"
+    elif before:
+        hi = float(before.group(1))
+        if hi < 0:
+            p.relative_time_error = "Video range values must be non-negative."
+        else:
+            p.relative_time_range = (0.0, hi)
+            p.time_label = f"before {hi:g} seconds"
+    elif after:
+        lo = float(after.group(1))
+        if lo < 0:
+            p.relative_time_error = "Video range values must be non-negative."
+        else:
+            p.relative_time_range = (lo, None)
+            p.time_label = f"after {lo:g} seconds"
+    elif re.search(r"\b(?:between|before|after|up to|from)\b", q) and re.search(
+        r"\b(?:range|seconds?|timestamp|time)\b", q
+    ):
+        p.relative_time_error = (
+            "Video timestamp range is malformed; use numeric seconds such "
+            "as 'between 4 and 10 seconds', 'before 8 seconds', or 'after 12 seconds'."
+        )
 
     cams = []
     for cam in cameras:

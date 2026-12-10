@@ -48,6 +48,7 @@ def run_migrations(engine: Engine) -> None:
     _ensure_column(engine, "video_recordings", "processed_frames", "INTEGER DEFAULT 0")
     _ensure_column(engine, "video_recordings", "total_frames", "INTEGER DEFAULT 0")
     _ensure_column(engine, "video_recordings", "processing_error", "TEXT")
+    _ensure_column(engine, "video_recordings", "analysis_summary", "TEXT")
 
     # Recover safely from server restart during background processing
     with engine.begin() as conn:

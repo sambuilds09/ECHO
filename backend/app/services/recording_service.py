@@ -82,6 +82,7 @@ def recording_dict(rec: VideoRecording) -> dict:
         "processed_frames": rec.processed_frames or 0,
         "total_frames": rec.total_frames or 0,
         "processing_error": rec.processing_error,
+        "analysis_summary": rec.analysis_summary or {},
         "source": rec.source,
         "notes": rec.notes,
     }

@@ -5,6 +5,11 @@ python-multipart
 pillow
 numpy
 requests
+pytest
+httpx
+# real-camera / historical-video mode:
+ultralytics
+opencv-python
 # production extras (not needed for the local demo):
 # psycopg[binary]          # PostgreSQL
 # qdrant-client            # Qdrant vector store

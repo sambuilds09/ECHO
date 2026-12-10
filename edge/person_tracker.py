@@ -267,6 +267,29 @@ class PersonSessionTracker:
             "events": lifecycle_events,
         }
 
+    def finalize(self, ts: float) -> dict:
+        """Close an end-of-stream session at the last real frame timestamp.
+        It does not invent a future exit timestamp or add detection grace time.
+        """
+        lifecycle_events: list[dict] = []
+        for p in self.people.values():
+            if p.status == "LEFT":
+                continue
+            p.status = "LEFT"
+            self._raw_to_num.pop(p.raw_track_id, None)
+            if p.entered_emitted:
+                lifecycle_events.append(self._make_event("person_left", p, p.last_seen_ts))
+        return {
+            "camera_id": self.camera_id,
+            "ts": ts,
+            "frame_w": 0,
+            "frame_h": 0,
+            "visible_person_count": 0,
+            "people": [],
+            "objects": [],
+            "events": lifecycle_events,
+        }
+
     def _advance_person(self, p: TrackedPerson, raw_tid: int, det, ts: float, frame) -> None:
         bbox = tuple(int(v) for v in det.bbox)
         cx, cy = _bbox_centroid(bbox)

@@ -260,6 +260,13 @@ def ingest_person_frame(db: Session, payload: dict) -> dict:
         round(max(0.0, ts - float(active_rec.start_ts)), 3)
         if active_rec is not None else None
     )
+    if active_rec is not None and active_rec.source_type == "imported":
+        timeline_lo = float(active_rec.start_ts or 0.0)
+        timeline_hi = float(active_rec.end_ts or (timeline_lo + float(active_rec.duration_s or 0.0)))
+        if ts < timeline_lo - 0.001 or ts > timeline_hi + 0.001:
+            payload = {**payload, "people": [], "objects": [], "events": []}
+            ts = timeline_lo
+            video_offset_s = 0.0
     session_id = _resolve_session_id(db, camera_id, active_rec, payload.get("session_id"))
 
     active_people_rows: list[tuple[PersonSessionTrack, list[float], float]] = []

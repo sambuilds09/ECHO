@@ -200,8 +200,8 @@ def iter_imported_video_frames(
 
         # Flush final exits cleanly if any people remained active at EOF
         if prev_pts_s >= 0:
-            end_ts = float(base_capture_ts) + prev_pts_s + 10.0
-            p_exit = person_tracker.update([], end_ts)
+            end_ts = float(base_capture_ts) + prev_pts_s
+            p_exit = person_tracker.finalize(end_ts)
             if p_exit["events"]:
                 yield {
                     "kind": "eof_events",

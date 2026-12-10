@@ -98,3 +98,25 @@ def test_appearance_event_list():
     assert p.intent == "event_list"
     assert p.event_types == ["object_appeared"]
     assert p.camera_ids == ["cam_01"]
+
+
+def test_relative_video_ranges():
+    p = parse("find evidence between 4 and 10 seconds", CAMS, NOW)
+    assert p.relative_time_range == (4.0, 10.0)
+    assert p.relative_time_error is None
+
+    p = parse("show detections before 8 seconds", CAMS, NOW)
+    assert p.relative_time_range == (0.0, 8.0)
+
+    p = parse("show detections after 12 seconds", CAMS, NOW)
+    assert p.relative_time_range == (12.0, None)
+
+
+def test_invalid_reversed_relative_video_ranges():
+    p = parse("find evidence between 20 and 10 seconds", CAMS, NOW)
+    assert p.relative_time_error is not None
+
+
+def test_malformed_relative_video_range():
+    p = parse("find evidence between four and ten seconds", CAMS, NOW)
+    assert p.relative_time_error is not None
